@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { resolve, dirname, basename, extname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -65,6 +65,7 @@ switch (command) {
         }
         for (const id of flows) {
           const output = defaultComparePath(file, id);
+          mkdirSync(resolve(output, '..'), { recursive: true });
           writeFileSync(resolve(output), renderCompare(diagram, { flow: id, theme }));
           console.log(`✓ Wrote ${output}`);
         }
@@ -73,6 +74,7 @@ switch (command) {
       const svg = renderCompare(diagram, { flow, theme });
       if (stdout) process.stdout.write(svg);
       else {
+        mkdirSync(resolve(outFile, '..'), { recursive: true });
         writeFileSync(resolve(outFile), svg);
         console.log(`✓ Wrote ${outFile}`);
       }
@@ -139,6 +141,7 @@ switch (command) {
     const browser = await chromium.launch(launch);
     const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
     await page.setContent(`<!doctype html><style>html,body{margin:0;background:#fff}</style>${svg}`);
+    mkdirSync(resolve(outFile, '..'), { recursive: true });
     const el = await page.$('svg');
     await el.screenshot({ path: resolve(outFile) });
     await browser.close();
@@ -214,5 +217,5 @@ function defaultLayoutPath(file) {
 function defaultComparePath(file, flow) {
   const ext = extname(file);
   const stem = basename(file, ext);
-  return resolve(dirname(file), `${stem}.compare${flow ? `.${flow}` : ''}.svg`);
+  return resolve(dirname(file), 'compare', `${stem}${flow ? `.${flow}` : ''}.svg`);
 }
