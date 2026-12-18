@@ -225,43 +225,13 @@ footer p + p { margin-top: 6px; }
 
   <div class="section-head">
     <p class="section-label">Architecture flows</p>
-    <p class="section-desc">Production scenarios for AI Gateway and MaaS — happy paths, error cases, and policy flows.</p>
+    <p class="section-desc">Production scenarios for AI Gateway and MaaS — happy paths, error cases, and policy flows. Older diagrams are in the <a href="flows/archive.html">archive</a>.</p>
   </div>
   <nav class="flows-grid">
-    <a href="flows/ai-gateway/index.html" class="flow-card gateway">
+    <a href="flows/praxis-v3/index.html" class="flow-card gateway">
       <span class="flow-card-tag gateway">AI Gateway</span>
-      <h2>AI Inference Gateway</h2>
-      <p>Full Red Hat AI Gateway stack — Envoy proxy, payload plugins, auth, EPP scheduling, vLLM serving, and external model providers.</p>
-      <span class="flow-card-arrow">Open flow &#8594;</span>
-    </a>
-    <a href="flows/maas-inference.html" class="flow-card maas">
-      <span class="flow-card-tag maas">MaaS</span>
-      <h2>Inference Flow</h2>
-      <p>End-to-end inference request: API key auth, rate limiting, model routing, and response — plus invalid-key and rate-limit errors.</p>
-      <span class="flow-card-arrow">Open flow &#8594;</span>
-    </a>
-    <a href="flows/maas-key-minting.html" class="flow-card maas">
-      <span class="flow-card-tag maas">MaaS</span>
-      <h2>Key Minting</h2>
-      <p>How API keys are generated, hashed, and stored — from user request through Gateway API, AuthPolicy, and the MaaS API to PostgreSQL.</p>
-      <span class="flow-card-arrow">Open flow &#8594;</span>
-    </a>
-    <a href="flows/maas-multi-tenancy.html" class="flow-card maas">
-      <span class="flow-card-tag maas">MaaS</span>
-      <h2>Multi-Tenancy</h2>
-      <p>Multi-tenant request routing with per-tenant auth, rate limits, and model isolation across the full request/response path.</p>
-      <span class="flow-card-arrow">Open flow &#8594;</span>
-    </a>
-    <a href="flows/multicluster-minting-inference.html" class="flow-card maas">
-      <span class="flow-card-tag maas">Multi-Cluster PoC</span>
-      <h2>Multi-Cluster Minting & Inference</h2>
-      <p>Mint keys on hub, validate on clients, and run inference — four flows showing the complete multi-cluster key lifecycle.</p>
-      <span class="flow-card-arrow">Open flow &#8594;</span>
-    </a>
-    <a href="flows/maas-multi-tenancy-deployment.html" class="flow-card maas">
-      <span class="flow-card-tag maas">MaaS</span>
-      <h2>Multi-Tenancy Deployment</h2>
-      <p>One-gateway-per-tenant provisioning per ADR-MS-0003 — AITenant CR, Gateway in openshift-ingress, maas-api, and policy reconciliation.</p>
+      <h2>Praxis v3 Inference</h2>
+      <p>Base flow plus self-hosted, Anthropic, and OpenAI paths: ingress to Praxis, Model to Header routing, Praxis Policy Engine auth through MaaS API, API Key Injection, guardrails, translation, and the provider response.</p>
       <span class="flow-card-arrow">Open flow &#8594;</span>
     </a>
   </nav>

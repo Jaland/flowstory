@@ -1,0 +1,28 @@
+{
+  "meta": { "title": "Nested Cluster" },
+  "layout": { "engine": "dagre", "direction": "LR", "nodeGap": 50, "rankGap": 100 },
+  "nodes": {
+    "user": { "label": "User", "type": "icon" },
+    "cluster": { "label": "OpenShift Cluster", "type": "boundary", "color": "#f0883e", "labelAlign": "left" },
+    "gateway-ns": { "label": "Gateway namespace", "type": "container", "color": "#d2a8ff", "group": "cluster" },
+    "gateway": { "label": "Gateway", "sublabel": "maas.example.com", "group": "gateway-ns", "color": "#58a6ff" },
+    "maas-api": { "label": "maas-api", "sublabel": "mint + validate", "group": "gateway-ns", "color": "#58a6ff" },
+    "postgres": { "label": "PostgreSQL", "type": "database", "group": "gateway-ns", "color": "#3fb950" },
+    "model-ns": { "label": "Model namespace", "type": "container", "color": "#d2a8ff", "group": "cluster" },
+    "model": { "label": "Model", "sublabel": "facebook-opt-125m", "group": "model-ns", "color": "#8b949e" },
+    "provider": { "label": "Provider", "sublabel": "external API", "type": "boundary", "color": "#8b949e", "labelAlign": "left" }
+  },
+  "flows": {
+    "main": {
+      "label": "Inference",
+      "steps": [
+        { "text": "User requests a model", "mode": "arrow", "from": "user", "to": "gateway", "color": "#58a6ff", "num": 1, "glow": "gateway-ns" },
+        { "text": "Gateway calls maas-api", "mode": "arrow", "from": "gateway", "to": "maas-api", "color": "#58a6ff", "num": 2 },
+        { "text": "maas-api validates the key", "mode": "arrow", "from": "maas-api", "to": "postgres", "color": "#f0883e", "num": 3 },
+        { "text": "Gateway routes to the model", "mode": "arrow", "from": "gateway", "to": "model", "color": "#58a6ff", "num": 4, "glow": "model-ns" },
+        { "text": "Model calls the provider", "mode": "arrow", "from": "model", "to": "provider", "color": "#58a6ff", "num": 5 },
+        { "text": "Provider responds", "mode": "arrow", "from": "provider", "to": "user", "color": "#3fb950", "num": 6 }
+      ]
+    }
+  }
+}

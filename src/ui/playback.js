@@ -322,11 +322,11 @@ export class PlaybackController {
   // ---------------------------------------------------------------
 
   /**
-   * Cycle through playback speeds: 0.5x -> 1x -> 2x -> 0.5x ...
+   * Cycle through playback speeds: 0.5x -> 1x -> 2x -> 3x -> 0.5x ...
    * @returns {number} the new speed value
    */
   cycleSpeed() {
-    const speeds = [0.5, 1, 2];
+    const speeds = [0.5, 1, 2, 3];
     const idx = speeds.indexOf(this._state.playbackSpeed);
     this._state.playbackSpeed = speeds[(idx + 1) % speeds.length];
     this._emit('speed');

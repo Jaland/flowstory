@@ -1,0 +1,207 @@
+{
+  "meta": {
+    "title": "AI Gateway Tokenomics and Metering Service",
+    "author": "James Land"
+  },
+  "layout": {
+    "engine": "dagre",
+    "direction": "TB",
+    "nodeGap": 45,
+    "rankGap": 100,
+    "nodeWidth": 180,
+    "nodeHeight": 56
+  },
+  "flowOrder": ["inference", "configuration", "control-plane", "federated"],
+  "defaultFlow": "inference",
+  "nodes": {
+    "client": {
+      "label": "Client",
+      "sublabel": "inference request",
+      "type": "icon"
+    },
+    "praxis-pod": {
+      "label": "Praxis Pod",
+      "type": "container",
+      "color": "#58a6ff",
+      "note": "one tenant per gateway"
+    },
+    "praxis": {
+      "label": "Praxis",
+      "sublabel": "resolve identity, read flags, dispatch, emit usage",
+      "group": "praxis-pod",
+      "color": "#58a6ff",
+      "note": "PEP; reads only"
+    },
+    "model": {
+      "label": "Model backend",
+      "sublabel": "serves the inference response",
+      "color": "#8b949e"
+    },
+    "observability": {
+      "label": "Observability",
+      "type": "boundary",
+      "color": "#8b949e",
+      "labelAlign": "left"
+    },
+    "otel-collector": {
+      "label": "OTEL Collector",
+      "sublabel": "turns usage logs into CloudEvents",
+      "group": "observability",
+      "color": "#79c0ff",
+      "note": "usage pipeline"
+    },
+    "loki": {
+      "label": "Loki",
+      "sublabel": "audit copy of usage logs",
+      "group": "observability",
+      "color": "#8b949e",
+      "note": "reconciliation copy"
+    },
+    "redis-system": {
+      "label": "Redis system",
+      "type": "boundary",
+      "color": "#f0883e",
+      "labelAlign": "left"
+    },
+    "redis": {
+      "label": "Redis",
+      "sublabel": "admission flags and balance counters",
+      "type": "database",
+      "group": "redis-system",
+      "color": "#f0883e",
+      "note": "Metering Service is only writer"
+    },
+    "budget-system": {
+      "label": "Budget system",
+      "type": "boundary",
+      "color": "#3fb950",
+      "labelAlign": "left"
+    },
+    "metering-service": {
+      "label": "Metering Service",
+      "sublabel": "policies, rates, budgets, accounting, flags",
+      "group": "budget-system",
+      "color": "#3fb950",
+      "note": "single shared instance"
+    },
+    "postgres": {
+      "label": "PostgreSQL",
+      "sublabel": "definitions, rate history, usage ledger",
+      "type": "database",
+      "group": "budget-system",
+      "color": "#3fb950",
+      "note": "default durable backend"
+    },
+    "control-plane": {
+      "label": "Control plane",
+      "type": "boundary",
+      "color": "#d2a8ff",
+      "labelAlign": "left"
+    },
+    "odh-operator": {
+      "label": "ODH operator",
+      "sublabel": "metering enablement toggle",
+      "group": "control-plane",
+      "color": "#d2a8ff",
+      "note": "creates the module CR"
+    },
+    "ago": {
+      "label": "ai-gateway-operator",
+      "sublabel": "deploys the Metering Service",
+      "group": "control-plane",
+      "color": "#d2a8ff",
+      "note": "reports readiness"
+    },
+    "agc": {
+      "label": "ai-gateway-controller",
+      "sublabel": "admission config + Redis secret",
+      "group": "control-plane",
+      "color": "#d2a8ff",
+      "note": "does not compute flags"
+    },
+    "operator": {
+      "label": "Operator",
+      "sublabel": "manages rates, budgets, policies",
+      "type": "icon"
+    },
+    "byom": {
+      "label": "External metering",
+      "sublabel": "M360, OpenMeter, or custom",
+      "color": "#8b949e",
+      "note": "federated mode only"
+    }
+  },
+  "tooltips": {
+    "praxis": {
+      "title": "Praxis admission read",
+      "description": "Praxis resolves user, groups, organization, and tenant, then reads one flag per identity level through the Metering Service crate. It folds deny over over over allow and never writes Redis."
+    },
+    "redis": {
+      "title": "Redis admission state",
+      "description": "Holds precomputed admission flags and the balance counters derived from them. The Metering Service is the only writer. Configuration objects never live here."
+    },
+    "metering-service": {
+      "title": "Metering Service",
+      "description": "Resolves policies, matches rates, computes BU cost, persists the ledger, and recomputes admission flags. It is the only writer of Redis."
+    },
+    "otel-collector": {
+      "title": "Usage pipeline",
+      "description": "Praxis emits an OTEL Log after the response. The collector forwards it to Loki and turns it into a CloudEvent for the Metering Service."
+    },
+    "byom": {
+      "title": "Federated metering",
+      "description": "The Metering Service forwards usage to the external platform and translates overage, top-up, and renewal signals into admission flags. It keeps no local ledger in this mode."
+    }
+  },
+  "flows": {
+    "inference": {
+      "label": "Inference: admit, dispatch, account",
+      "steps": [
+        { "text": "Client sends an inference request", "mode": "arrow", "from": "client", "to": "praxis", "color": "#58a6ff", "num": 1, "glow": "praxis-pod" },
+        { "text": "Praxis reads admission flags through the crate", "mode": "arrow", "from": "praxis", "to": "redis", "color": "#58a6ff", "num": 2, "glow": "redis-system" },
+        { "text": "Allow, or over with x-praxis-over-budget: dispatch the request", "mode": "arrow", "from": "praxis", "to": "model", "color": "#58a6ff", "num": 3 },
+        { "text": "Model returns the response", "mode": "arrow", "from": "model", "to": "praxis", "color": "#3fb950", "num": 4 },
+        { "text": "Praxis emits an OTEL Log with identity, resource, and usage", "mode": "arrow", "from": "praxis", "to": "otel-collector", "color": "#3fb950", "num": 5, "glow": "observability" },
+        { "text": "Collector delivers a CloudEvent to the Metering Service", "mode": "arrow", "from": "otel-collector", "to": "metering-service", "color": "#3fb950", "num": 6, "glow": "budget-system" },
+        { "text": "Price at event.time and persist usage ledger rows", "mode": "arrow", "from": "metering-service", "to": "postgres", "color": "#3fb950", "num": 7 },
+        { "text": "Recompute flags and SET only changed admission state", "mode": "arrow", "from": "metering-service", "to": "redis", "color": "#f0883e", "num": 8 },
+        { "text": "Collector keeps the OTEL Log copy in Loki", "mode": "arrow", "from": "otel-collector", "to": "loki", "color": "#8b949e", "num": 9 }
+      ]
+    },
+    "configuration": {
+      "label": "Configuration: rate, budget, policy",
+      "steps": [
+        { "text": "Operator updates a rate, budget, or policy with X-Tenant", "mode": "arrow", "from": "operator", "to": "metering-service", "color": "#f0883e", "num": 1 },
+        { "text": "Metering Service persists the definition", "mode": "arrow", "from": "metering-service", "to": "postgres", "color": "#f0883e", "num": 2 },
+        { "text": "Recompute affected flags and write them to Redis", "mode": "arrow", "from": "metering-service", "to": "redis", "color": "#f0883e", "num": 3 },
+        { "text": "Next request reads the updated admission state", "mode": "arrow", "from": "praxis", "to": "redis", "color": "#58a6ff", "num": 4 }
+      ]
+    },
+    "control-plane": {
+      "label": "Control plane: install and configure",
+      "steps": [
+        { "text": "ODH operator enables metering on the AI Gateway module", "mode": "arrow", "from": "odh-operator", "to": "ago", "color": "#d2a8ff", "num": 1 },
+        { "text": "ai-gateway-operator deploys the shared Metering Service", "mode": "arrow", "from": "ago", "to": "metering-service", "color": "#d2a8ff", "num": 2 },
+        { "text": "ai-gateway-controller renders admission config and mounts the read-only Redis secret", "mode": "arrow", "from": "agc", "to": "praxis-pod", "color": "#d2a8ff", "num": 3 }
+      ]
+    },
+    "federated": {
+      "label": "Federated: bring your own metering",
+      "steps": [
+        { "text": "Praxis emits usage after the response", "mode": "arrow", "from": "praxis", "to": "otel-collector", "color": "#8b949e", "num": 1 },
+        { "text": "Collector delivers the same CloudEvent", "mode": "arrow", "from": "otel-collector", "to": "metering-service", "color": "#8b949e", "num": 2 },
+        { "text": "Metering Service forwards usage; no local persistence", "mode": "arrow", "from": "metering-service", "to": "byom", "color": "#8b949e", "num": 3 },
+        { "text": "External platform reports overage, top-up, or renewal", "mode": "arrow", "from": "byom", "to": "metering-service", "color": "#f0883e", "num": 4 },
+        { "text": "Adapter translates the signal into allow, over, or deny", "mode": "arrow", "from": "metering-service", "to": "redis", "color": "#f0883e", "num": 5 },
+        { "text": "Next request reads the updated flag", "mode": "arrow", "from": "praxis", "to": "redis", "color": "#58a6ff", "num": 6 }
+      ]
+    }
+  },
+  "legend": [
+    { "label": "Request path", "color": "#58a6ff" },
+    { "label": "Accounting / usage", "color": "#3fb950" },
+    { "label": "Configuration / flags", "color": "#f0883e" },
+    { "label": "Control plane", "color": "#d2a8ff" },
+    { "label": "Observability / federated", "color": "#8b949e" }
+  ]
+}

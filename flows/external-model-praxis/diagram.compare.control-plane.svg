@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="560" viewBox="0 0 640 560" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b91c1c"/></marker>
+  </defs>
+  <style>
+    text { fill: #111827; }
+    .title { font-weight: 700; }
+    .dim { fill: #64748b; }
+    .mono { font-family: 'SF Mono', Menlo, monospace; }
+    .tile-title { font-size: 13px; font-weight: 700; }
+    .tile-note { font-size: 10px; fill: #64748b; }
+    .tile-sub { font-size: 10.5px; fill: #64748b; }
+    .group-label { font-size: 11px; font-weight: 700; }
+    .column-heading { font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+    .legend-text { font-size: 11px; }
+  </style>
+  <rect width="100%" height="100%" fill="#f8fafc"/>
+  <text x="40" y="62" class="column-heading" fill="#64748b">CONTROL PLANE: ONE WRITER PER OBJECT</text>
+  <path d="M 320 214 C 320 254.8, 320 275.2, 320 316" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/><rect x="289.3" y="253" width="61.4" height="22" rx="11" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/><text x="320" y="268" text-anchor="middle" font-size="11" fill="#2563eb">renders</text><path d="M 320 304 C 320 328, 320 292, 320 316" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/><rect x="292.4" y="298" width="55.2" height="22" rx="11" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/><text x="320" y="313" text-anchor="middle" font-size="11" fill="#2563eb">policy</text>
+  <rect x="40" y="120" width="560" height="290" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4" stroke-dasharray="6 4"/><rect x="54" y="94" width="120" height="26" rx="6" fill="#64748b"/><text x="114" y="111" text-anchor="middle" class="group-label" fill="#f8fafc">Controllers</text><rect x="56" y="136" width="528" height="78" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/><g transform="translate(70 150)"><path d="M10 3 A7 7 0 1 0 10 17 A7 7 0 1 0 10 3" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linejoin="round"/></g><text x="98" y="160" class="tile-title">ai-gateway-controller</text><text x="572" y="160" text-anchor="end" class="tile-note">owns ExternalModel</text><text x="98" y="178" class="tile-sub">sole tenant Proxy writer</text><rect x="56" y="226" width="528" height="78" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/><g transform="translate(70 240)"><path d="M10 3 A7 7 0 1 0 10 17 A7 7 0 1 0 10 3" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linejoin="round"/></g><text x="98" y="250" class="tile-title">maas-controller</text><text x="572" y="250" text-anchor="end" class="tile-note">does not write Proxy</text><text x="98" y="268" class="tile-sub">writes the tenant Policy</text><rect x="56" y="316" width="528" height="78" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/><g transform="translate(70 330)"><path d="M10 3 A7 7 0 1 0 10 17 A7 7 0 1 0 10 3" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linejoin="round"/></g><text x="98" y="340" class="tile-title">gateway-controller</text><text x="572" y="340" text-anchor="end" class="tile-note">one config owner</text><text x="98" y="358" class="tile-sub">renders Proxy + Policy</text>
+  <rect x="40" y="484" width="560" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1"/><line x1="58" y1="510" x2="80" y2="510" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/><text x="88" y="514" class="legend-text">writes / renders</text><rect x="214.8" y="503" width="20" height="14" rx="3" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="5 3"/><text x="244.8" y="514" class="legend-text">controller region</text><text x="58" y="542" class="legend-text dim">one routing writer per tenant Proxy</text>
+</svg>

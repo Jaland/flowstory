@@ -38,7 +38,9 @@ export function validateDiagram(diagram) {
   // ------------------------------------------------------------------
   // nodes
   // ------------------------------------------------------------------
-  const nodeIds = validateNodes(diagram.nodes, errors);
+  const geometryRequired = !diagram.layout || diagram.layout.engine === 'manual';
+  const nodeIds = validateNodes(diagram.nodes, errors, geometryRequired);
+  validateNodeGroups(diagram.nodes, errors);
 
   // ------------------------------------------------------------------
   // flows
@@ -59,6 +61,12 @@ export function validateDiagram(diagram) {
   }
   if (diagram.theme !== undefined) {
     validateTheme(diagram.theme, errors);
+  }
+  if (diagram.layout !== undefined) {
+    validateLayout(diagram.layout, errors);
+  }
+  if (diagram.views !== undefined) {
+    validateViews(diagram.views, nodeIds, errors);
   }
 
   return errors.length === 0
@@ -81,7 +89,7 @@ function validateMeta(meta, errors) {
   // meta.version, meta.description, etc. are optional -- no validation
 }
 
-function validateNodes(nodes, errors) {
+function validateNodes(nodes, errors, geometryRequired = true) {
   const ids = new Set();
 
   if (nodes == null || typeof nodes !== 'object' || Array.isArray(nodes)) {
@@ -105,16 +113,202 @@ function validateNodes(nodes, errors) {
       continue;
     }
 
-    requireFiniteNumber(node, 'x', prefix, errors);
-    requireFiniteNumber(node, 'y', prefix, errors);
-    requireFiniteNumber(node, 'w', prefix, errors);
-    requireFiniteNumber(node, 'h', prefix, errors);
-    if (node.type !== 'boundary' && node.label !== undefined && typeof node.label !== 'string') {
+    if (geometryRequired) {
+      requireFiniteNumber(node, 'x', prefix, errors);
+      requireFiniteNumber(node, 'y', prefix, errors);
+      requireFiniteNumber(node, 'w', prefix, errors);
+      requireFiniteNumber(node, 'h', prefix, errors);
+    } else {
+      for (const field of ['x', 'y', 'w', 'h']) {
+        if (node[field] !== undefined) {
+          requireFiniteNumber(node, field, prefix, errors);
+        }
+      }
+    }
+
+    if (node.type !== 'boundary') {
+      if (typeof node.label !== 'string' || node.label.length === 0) {
+        errors.push(`${prefix}.label: must be a non-empty string`);
+      }
+    } else if (node.label !== undefined && typeof node.label !== 'string') {
       errors.push(`${prefix}.label: must be a string`);
     }
+    if (node.type !== undefined) {
+      const types = ['box', 'icon', 'database', 'plugin', 'container', 'boundary'];
+      if (!types.includes(node.type)) {
+        errors.push(`${prefix}.type: must be one of ${types.join(', ')}`);
+      }
+    }
+    if (node.group !== undefined && typeof node.group !== 'string') {
+      errors.push(`${prefix}.group: must be a string node id`);
+    }
+    if (node.note !== undefined && typeof node.note !== 'string') {
+      errors.push(`${prefix}.note: must be a string`);
+    }
+    if (node.icon !== undefined && typeof node.icon !== 'string') {
+      errors.push(`${prefix}.icon: must be a string`);
+    }
+    if (node.tag !== undefined && typeof node.tag !== 'string') {
+      errors.push(`${prefix}.tag: must be a string`);
+    }
+    if (node.tone !== undefined && !['neutral','proposed','critical','muted'].includes(node.tone)) {
+      errors.push(`${prefix}.tone: must be neutral, proposed, critical, or muted`);
+    }
+    validatePoint(node.at, 'at', prefix, errors);
+    validatePoint(node.size, 'size', prefix, errors);
   }
 
   return ids;
+}
+
+function validatePoint(value, field, prefix, errors) {
+  if (value === undefined) return;
+  if (!Array.isArray(value) || value.length !== 2) {
+    errors.push(`${prefix}.${field}: must be a [number, number] tuple`);
+    return;
+  }
+  for (const part of value) {
+    if (typeof part !== 'number' || !isFinite(part)) {
+      errors.push(`${prefix}.${field}: values must be finite numbers`);
+      return;
+    }
+  }
+}
+
+function validateNodeGroups(nodes, errors) {
+  if (nodes == null || typeof nodes !== 'object' || Array.isArray(nodes)) return;
+  for (const [key, node] of Object.entries(nodes)) {
+    if (!node || typeof node !== 'object' || node.group === undefined) continue;
+    const parent = nodes[node.group];
+    if (!parent || typeof parent !== 'object') {
+      errors.push(`nodes.${key}.group: references unknown node "${node.group}"`);
+    } else if (parent.type !== 'container' && parent.type !== 'boundary') {
+      errors.push(
+        `nodes.${key}.group: "${node.group}" must be a container or boundary`
+      );
+    }
+  }
+}
+
+function validateViews(views, nodeIds, errors) {
+  if (views == null || typeof views !== 'object' || Array.isArray(views)) {
+    errors.push('views: must be an object');
+    return;
+  }
+  if (views.compare !== undefined) {
+    validateCompareView(views.compare, nodeIds, errors);
+  }
+}
+
+function validateCompareView(compare, nodeIds, errors) {
+  if (compare == null || typeof compare !== 'object' || Array.isArray(compare)) {
+    errors.push('views.compare: must be an object');
+    return;
+  }
+  if (compare.flows !== undefined) {
+    if (compare.flows == null || typeof compare.flows !== 'object' || Array.isArray(compare.flows)) {
+      errors.push('views.compare.flows: must be an object keyed by flow id');
+    } else {
+      for (const [id, flowView] of Object.entries(compare.flows)) {
+        validateCompareView(flowView, nodeIds, errors, `views.compare.flows.${id}.`);
+      }
+    }
+    return;
+  }
+  if (!Array.isArray(compare.columns) || compare.columns.length === 0) {
+    errors.push('views.compare.columns: must be a non-empty array');
+    return;
+  }
+  const groupIds = new Set();
+  compare.columns.forEach((column, ci) => {
+    const prefix = `views.compare.columns[${ci}]`;
+    if (typeof column.heading !== 'string' || !column.heading) {
+      errors.push(`${prefix}.heading: must be a non-empty string`);
+    }
+    if (column.tone !== undefined && !['neutral','proposed','critical','muted'].includes(column.tone)) {
+      errors.push(`${prefix}.tone: must be neutral, proposed, critical, or muted`);
+    }
+    if (column.groups !== undefined) {
+      if (!Array.isArray(column.groups)) {
+        errors.push(`${prefix}.groups: must be an array`);
+      } else {
+        column.groups.forEach((group, gi) => {
+          const gp = `${prefix}.groups[${gi}]`;
+          if (typeof group.id !== 'string' || !group.id) errors.push(`${gp}.id: required`);
+          else groupIds.add(group.id);
+          if (typeof group.label !== 'string' || !group.label) errors.push(`${gp}.label: required`);
+          if (!Array.isArray(group.nodes)) {
+            errors.push(`${gp}.nodes: must be an array`);
+          } else {
+            for (const id of group.nodes) {
+              if (!nodeIds.has(id)) errors.push(`${gp}.nodes: unknown node "${id}"`);
+            }
+          }
+        });
+      }
+    }
+    if (column.loose !== undefined) {
+      if (!Array.isArray(column.loose)) {
+        errors.push(`${prefix}.loose: must be an array`);
+      } else {
+        for (const id of column.loose) {
+          if (!nodeIds.has(id)) errors.push(`${prefix}.loose: unknown node "${id}"`);
+        }
+      }
+    }
+    if (column.items !== undefined) {
+      if (!Array.isArray(column.items)) {
+        errors.push(`${prefix}.items: must be an array`);
+      } else {
+        for (const item of column.items) {
+          if (item.group !== undefined && typeof item.group !== 'string') {
+            errors.push(`${prefix}.items.group: must be a group id`);
+          }
+          if (item.node !== undefined && !nodeIds.has(item.node)) {
+            errors.push(`${prefix}.items.node: unknown node "${item.node}"`);
+          }
+        }
+      }
+    }
+  });
+  const refs = new Set([...nodeIds, ...groupIds]);
+  if (compare.calls !== undefined) {
+    if (!Array.isArray(compare.calls)) errors.push('views.compare.calls: must be an array');
+    else compare.calls.forEach((call, i) => {
+      const p = `views.compare.calls[${i}]`;
+      if (!refs.has(call.from)) errors.push(`${p}.from: unknown node or group "${call.from}"`);
+      if (!refs.has(call.to)) errors.push(`${p}.to: unknown node or group "${call.to}"`);
+    });
+  }
+  if (compare.legend !== undefined && !Array.isArray(compare.legend)) {
+    errors.push('views.compare.legend: must be an array');
+  }
+}
+
+function validateLayout(layout, errors) {
+  if (layout == null || typeof layout !== 'object' || Array.isArray(layout)) {
+    errors.push('layout: must be an object');
+    return;
+  }
+  if (layout.engine !== undefined && !['dagre', 'manual'].includes(layout.engine)) {
+    errors.push('layout.engine: must be "dagre" or "manual"');
+  }
+  if (
+    layout.direction !== undefined &&
+    !['LR', 'RL', 'TB', 'BT'].includes(layout.direction)
+  ) {
+    errors.push('layout.direction: must be one of LR, RL, TB, BT');
+  }
+  for (const field of [
+    'nodeGap', 'rankGap', 'groupPadding', 'boundaryPadding', 'labelSpace', 'margin',
+    'nodeWidth', 'nodeHeight',
+  ]) {
+    if (layout[field] !== undefined) {
+      if (typeof layout[field] !== 'number' || !isFinite(layout[field]) || layout[field] < 0) {
+        errors.push(`layout.${field}: must be a non-negative number`);
+      }
+    }
+  }
 }
 
 function validateFlows(flows, nodeIds, errors) {
@@ -140,6 +334,10 @@ function validateFlows(flows, nodeIds, errors) {
 
     if (typeof flow.label !== 'string' || flow.label.length === 0) {
       errors.push(`${prefix}.label: must be a non-empty string`);
+    }
+
+    if (flow.hidden !== undefined && typeof flow.hidden !== 'boolean') {
+      errors.push(`${prefix}.hidden: must be a boolean`);
     }
 
     if (!Array.isArray(flow.steps)) {

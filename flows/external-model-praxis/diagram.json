@@ -1,0 +1,790 @@
+{
+  "meta": {
+    "title": "Routing External Models through Praxis",
+    "author": "James Land"
+  },
+  "layout": {
+    "engine": "dagre",
+    "direction": "LR",
+    "nodeGap": 40,
+    "rankGap": 90,
+    "nodeWidth": 170,
+    "nodeHeight": 54
+  },
+  "flowOrder": [
+    "today",
+    "migration",
+    "praxis",
+    "control-plane"
+  ],
+  "defaultFlow": "today",
+  "nodes": {
+    "client": {
+      "label": "Client",
+      "sublabel": "model ID in body",
+      "type": "icon",
+      "icon": "person"
+    },
+    "today-gw": {
+      "label": "Gateway (Envoy, Istio)",
+      "type": "container",
+      "color": "#d2a8ff",
+      "note": "today"
+    },
+    "extproc-before": {
+      "label": "ext_proc, before Kuadrant",
+      "sublabel": "reads the model name from the body",
+      "group": "today-gw",
+      "color": "#58a6ff",
+      "note": "calls Praxis"
+    },
+    "kuadrant": {
+      "label": "Kuadrant",
+      "sublabel": "auth and token limits on the HTTPRoute",
+      "group": "today-gw",
+      "color": "#f0883e",
+      "note": "MaaS writes the policies"
+    },
+    "extproc-after": {
+      "label": "ext_proc, after Kuadrant",
+      "sublabel": "chooses the provider and adds the credential",
+      "group": "today-gw",
+      "color": "#58a6ff",
+      "note": "calls Praxis"
+    },
+    "httproute": {
+      "label": "HTTPRoute, one per model",
+      "sublabel": "matches the provider to an ExternalName Service",
+      "group": "today-gw",
+      "color": "#58a6ff",
+      "note": "AGC writes it; removed under Praxis",
+      "tone": "neutral",
+      "icon": "route"
+    },
+    "se-dr": {
+      "label": "ServiceEntry / DestinationRule",
+      "sublabel": "host, TLS, SNI, CA",
+      "group": "today-gw",
+      "color": "#f85149",
+      "note": "AGC writes them; kept until Praxis owns egress",
+      "tone": "critical",
+      "icon": "shield"
+    },
+    "tenant-gateway": {
+      "label": "Tenant Gateway",
+      "sublabel": "forwards only",
+      "color": "#f0883e",
+      "note": "ingress host",
+      "icon": "hexagon",
+      "tone": "neutral"
+    },
+    "praxis-proxy": {
+      "label": "Praxis proxy, one per tenant",
+      "type": "container",
+      "color": "#3fb950",
+      "note": "proposed",
+      "tone": "proposed"
+    },
+    "policy-slot": {
+      "label": "Policy",
+      "sublabel": "auth and per-model token limits",
+      "group": "praxis-proxy",
+      "color": "#f0883e",
+      "note": "maas-controller writes",
+      "tone": "proposed"
+    },
+    "routing": {
+      "label": "intelligent_route",
+      "sublabel": "chooses the provider by model name and weight",
+      "group": "praxis-proxy",
+      "color": "#3fb950",
+      "note": "AGC writes the entry",
+      "tone": "proposed"
+    },
+    "credential-inject": {
+      "label": "credential_inject",
+      "sublabel": "adds the credential, translates the API format",
+      "group": "praxis-proxy",
+      "color": "#3fb950",
+      "note": "in-process",
+      "tone": "proposed"
+    },
+    "upstream-cluster": {
+      "label": "Upstream cluster, one per provider",
+      "sublabel": "TLS, SNI and CA of the provider",
+      "group": "praxis-proxy",
+      "color": "#3fb950",
+      "note": "AGC writes it",
+      "tone": "proposed"
+    },
+    "provider": {
+      "label": "Provider",
+      "sublabel": "such as OpenAI or Anthropic",
+      "color": "#8b949e",
+      "note": "outside the cluster",
+      "tone": "muted",
+      "icon": "cloud"
+    },
+    "control-plane": {
+      "label": "Control plane",
+      "type": "boundary",
+      "color": "#8b949e",
+      "labelAlign": "left"
+    },
+    "agc": {
+      "label": "ai-gateway-controller",
+      "sublabel": "sole tenant Proxy writer",
+      "group": "control-plane",
+      "color": "#d2a8ff",
+      "note": "owns ExternalModel"
+    },
+    "maas-controller": {
+      "label": "maas-controller",
+      "sublabel": "writes the tenant Policy",
+      "group": "control-plane",
+      "color": "#d2a8ff",
+      "note": "does not write Proxy"
+    },
+    "gateway-controller": {
+      "label": "gateway-controller",
+      "sublabel": "renders Proxy + Policy",
+      "group": "control-plane",
+      "color": "#d2a8ff",
+      "note": "one config owner"
+    }
+  },
+  "tooltips": {
+    "httproute": {
+      "title": "Per-model HTTPRoute",
+      "description": "Today Envoy reselects this route after ExtProc chooses a provider. Praxis routes on the body model field, so this object goes away."
+    },
+    "se-dr": {
+      "title": "ServiceEntry and DestinationRule",
+      "description": "Own host reachability, TLS origination, SNI, optional CA, and the egress allowlist. They stay until Praxis can express the same egress guarantees."
+    },
+    "routing": {
+      "title": "Routing entry",
+      "description": "ai-gateway-controller is the only writer of the tenant Proxy. The entry and one upstream cluster per provider are written atomically."
+    },
+    "policy-slot": {
+      "title": "Tenant Policy",
+      "description": "maas-controller writes auth and per-model token limits here instead of attaching Kuadrant policies to an HTTPRoute."
+    }
+  },
+  "flows": {
+    "today": {
+      "label": "Today: Envoy connects to the provider",
+      "steps": [
+        {
+          "text": "Client sends the request to the Gateway",
+          "mode": "arrow",
+          "from": "client",
+          "to": "extproc-before",
+          "color": "#58a6ff",
+          "num": 1,
+          "glow": "today-gw"
+        },
+        {
+          "text": "ExtProc reads the model name from the body",
+          "mode": "arrow",
+          "from": "extproc-before",
+          "to": "kuadrant",
+          "color": "#58a6ff",
+          "num": 2
+        },
+        {
+          "text": "Kuadrant enforces auth and token limits",
+          "mode": "arrow",
+          "from": "kuadrant",
+          "to": "extproc-after",
+          "color": "#f0883e",
+          "num": 3
+        },
+        {
+          "text": "ExtProc chooses the provider and adds the credential",
+          "mode": "arrow",
+          "from": "extproc-after",
+          "to": "httproute",
+          "color": "#58a6ff",
+          "num": 4
+        },
+        {
+          "text": "Envoy reselects the per-model route",
+          "mode": "arrow",
+          "from": "httproute",
+          "to": "se-dr",
+          "color": "#58a6ff",
+          "num": 5
+        },
+        {
+          "text": "Istio opens TLS to the provider",
+          "mode": "arrow",
+          "from": "se-dr",
+          "to": "provider",
+          "color": "#f85149",
+          "num": 6
+        }
+      ]
+    },
+    "praxis": {
+      "label": "With Praxis: the proxy connects to the provider",
+      "steps": [
+        {
+          "text": "Client sends the same request",
+          "mode": "arrow",
+          "from": "client",
+          "to": "tenant-gateway",
+          "color": "#3fb950",
+          "num": 1
+        },
+        {
+          "text": "Gateway forwards to the tenant proxy",
+          "mode": "arrow",
+          "from": "tenant-gateway",
+          "to": "policy-slot",
+          "color": "#3fb950",
+          "num": 2,
+          "glow": "praxis-proxy"
+        },
+        {
+          "text": "Policy passes; routing runs in-process",
+          "mode": "arrow",
+          "from": "policy-slot",
+          "to": "routing",
+          "color": "#3fb950",
+          "num": 3
+        },
+        {
+          "text": "Proxy selects the provider and injects the credential",
+          "mode": "arrow",
+          "from": "routing",
+          "to": "credential-inject",
+          "color": "#3fb950",
+          "num": 4
+        },
+        {
+          "text": "Proxy selects the upstream cluster",
+          "mode": "arrow",
+          "from": "credential-inject",
+          "to": "upstream-cluster",
+          "color": "#3fb950",
+          "num": 5
+        },
+        {
+          "text": "Praxis opens TLS to the provider",
+          "mode": "arrow",
+          "from": "upstream-cluster",
+          "to": "provider",
+          "color": "#3fb950",
+          "num": 6
+        }
+      ]
+    },
+    "migration": {
+      "label": "Migration: cut over the tenant",
+      "steps": [
+        {
+          "text": "Annotate the tenant Gateway: inference-routing=delegated",
+          "mode": "lightup",
+          "target": "tenant-gateway",
+          "badge": "1",
+          "errColor": "#f0883e"
+        },
+        {
+          "text": "ai-gateway-controller writes every external-model entry and upstream cluster",
+          "mode": "arrow",
+          "from": "agc",
+          "to": "routing",
+          "color": "#f0883e",
+          "num": 2
+        },
+        {
+          "text": "gateway-controller renders Proxy + Policy; the proxy serves the entries",
+          "mode": "arrow",
+          "from": "gateway-controller",
+          "to": "praxis-proxy",
+          "color": "#f0883e",
+          "num": 3
+        },
+        {
+          "text": "maas-controller Policy must be applied and effective before route deletion",
+          "mode": "arrow",
+          "from": "maas-controller",
+          "to": "policy-slot",
+          "color": "#f0883e",
+          "num": 4
+        },
+        {
+          "text": "Delete the per-model HTTPRoute only after its entry is applied",
+          "mode": "lightup",
+          "target": "httproute",
+          "badge": "5",
+          "errColor": "#f85149"
+        },
+        {
+          "text": "Keep ServiceEntry / DestinationRule until Praxis owns TLS / SNI / CA / egress",
+          "mode": "lightup",
+          "target": "se-dr",
+          "badge": "6",
+          "errColor": "#f0883e"
+        },
+        {
+          "text": "Traffic moves through Praxis; rollback removes the annotation and recreates routes",
+          "mode": "arrow",
+          "from": "tenant-gateway",
+          "to": "policy-slot",
+          "color": "#f0883e",
+          "num": 7
+        }
+      ]
+    },
+    "control-plane": {
+      "label": "Control plane: one writer per object",
+      "steps": [
+        {
+          "text": "ai-gateway-controller writes the routing entry and upstream cluster",
+          "mode": "arrow",
+          "from": "agc",
+          "to": "routing",
+          "color": "#d2a8ff",
+          "num": 1
+        },
+        {
+          "text": "maas-controller writes the tenant Policy",
+          "mode": "arrow",
+          "from": "maas-controller",
+          "to": "policy-slot",
+          "color": "#d2a8ff",
+          "num": 2
+        },
+        {
+          "text": "gateway-controller renders Proxy + Policy",
+          "mode": "arrow",
+          "from": "gateway-controller",
+          "to": "praxis-proxy",
+          "color": "#d2a8ff",
+          "num": 3
+        }
+      ]
+    }
+  },
+  "legend": [
+    {
+      "label": "Today path",
+      "color": "#58a6ff"
+    },
+    {
+      "label": "Praxis path",
+      "color": "#3fb950"
+    },
+    {
+      "label": "Migration path",
+      "color": "#f0883e"
+    },
+    {
+      "label": "Control plane",
+      "color": "#d2a8ff"
+    },
+    {
+      "label": "Egress / provider connection",
+      "color": "#f85149"
+    }
+  ],
+  "views": {
+    "compare": {
+      "flows": {
+        "today": {
+          "columns": [
+            {
+              "heading": "TODAY: ENVOY CONNECTS TO THE PROVIDER",
+              "tone": "neutral",
+              "groups": [
+                {
+                  "id": "today-gw",
+                  "label": "Gateway (Envoy, Istio)",
+                  "tone": "neutral",
+                  "nodes": [
+                    "extproc-before",
+                    "kuadrant",
+                    "extproc-after",
+                    "httproute",
+                    "se-dr"
+                  ]
+                }
+              ],
+              "loose": [
+                "client",
+                "provider"
+              ],
+              "items": [
+                {
+                  "node": "client"
+                },
+                {
+                  "group": "today-gw"
+                },
+                {
+                  "node": "provider"
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "client",
+              "to": "extproc-before",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "se-dr",
+              "to": "provider",
+              "style": "moves",
+              "label": "connects to the provider"
+            }
+          ],
+          "legend": [
+            {
+              "style": "critical-outline",
+              "label": "connects to the provider"
+            },
+            {
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "style": "moves",
+              "label": "where that moves"
+            }
+          ],
+          "footnote": "label on the right of a tile: who writes it, or its state"
+        },
+        "praxis": {
+          "columns": [
+            {
+              "heading": "WITH PRAXIS: THE PROXY CONNECTS TO THE PROVIDER",
+              "tone": "proposed",
+              "groups": [
+                {
+                  "id": "praxis-proxy",
+                  "label": "Praxis proxy, one per tenant",
+                  "tone": "proposed",
+                  "nodes": [
+                    "policy-slot",
+                    "routing",
+                    "credential-inject",
+                    "upstream-cluster"
+                  ]
+                }
+              ],
+              "loose": [
+                "client",
+                "tenant-gateway",
+                "provider"
+              ],
+              "items": [
+                {
+                  "node": "client"
+                },
+                {
+                  "node": "tenant-gateway"
+                },
+                {
+                  "group": "praxis-proxy"
+                },
+                {
+                  "node": "provider"
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "client",
+              "to": "tenant-gateway",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "tenant-gateway",
+              "to": "policy-slot",
+              "style": "request",
+              "label": "forward"
+            },
+            {
+              "from": "upstream-cluster",
+              "to": "provider",
+              "style": "request",
+              "label": "TLS"
+            }
+          ],
+          "legend": [
+            {
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "style": "group",
+              "label": "one proxy and the layers inside it"
+            }
+          ],
+          "footnote": "label on the right of a tile: who writes it, or its state"
+        },
+        "comparison": {
+          "columns": [
+            {
+              "heading": "TODAY: ENVOY CONNECTS TO THE PROVIDER",
+              "tone": "neutral",
+              "items": [
+                {
+                  "node": "client"
+                },
+                {
+                  "group": "today-gw"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "today-gw",
+                  "label": "Gateway (Envoy, Istio)",
+                  "tone": "neutral",
+                  "nodes": [
+                    "extproc-before",
+                    "kuadrant",
+                    "extproc-after",
+                    "httproute",
+                    "se-dr"
+                  ]
+                }
+              ]
+            },
+            {
+              "heading": "WITH PRAXIS: THE PROXY CONNECTS TO THE PROVIDER",
+              "tone": "proposed",
+              "items": [
+                {
+                  "node": "tenant-gateway"
+                },
+                {
+                  "group": "praxis-proxy"
+                },
+                {
+                  "node": "provider"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "praxis-proxy",
+                  "label": "Praxis proxy, one per tenant",
+                  "tone": "proposed",
+                  "nodes": [
+                    "policy-slot",
+                    "routing",
+                    "credential-inject",
+                    "upstream-cluster"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "client",
+              "to": "extproc-before",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "tenant-gateway",
+              "to": "policy-slot",
+              "style": "request",
+              "label": "forward"
+            },
+            {
+              "from": "se-dr",
+              "to": "upstream-cluster",
+              "style": "moves",
+              "label": "moves"
+            },
+            {
+              "from": "upstream-cluster",
+              "to": "provider",
+              "style": "request",
+              "label": "TLS"
+            }
+          ],
+          "legend": [
+            {
+              "style": "critical-outline",
+              "label": "connects to the provider"
+            },
+            {
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "style": "moves",
+              "label": "where that moves"
+            },
+            {
+              "style": "group",
+              "label": "one proxy and the layers inside it"
+            }
+          ],
+          "footnote": "label on the right of a tile: who writes it, or its state"
+        },
+        "migration": {
+          "columns": [
+            {
+              "heading": "MIGRATION: CUT OVER THE TENANT",
+              "tone": "neutral",
+              "items": [
+                {
+                  "group": "today-gw"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "today-gw",
+                  "label": "Gateway (Envoy, Istio)",
+                  "tone": "neutral",
+                  "nodes": [
+                    "extproc-before",
+                    "kuadrant",
+                    "extproc-after",
+                    "httproute",
+                    "se-dr"
+                  ]
+                }
+              ]
+            },
+            {
+              "heading": "TARGET: ONE ROUTING WRITER",
+              "tone": "proposed",
+              "items": [
+                {
+                  "group": "control-plane"
+                },
+                {
+                  "group": "praxis-proxy"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "control-plane",
+                  "label": "Control plane",
+                  "tone": "proposed",
+                  "nodes": [
+                    "agc",
+                    "maas-controller",
+                    "gateway-controller"
+                  ]
+                },
+                {
+                  "id": "praxis-proxy",
+                  "label": "Praxis proxy, one per tenant",
+                  "tone": "proposed",
+                  "nodes": [
+                    "policy-slot",
+                    "routing",
+                    "credential-inject",
+                    "upstream-cluster"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "se-dr",
+              "to": "routing",
+              "style": "moves",
+              "label": "moves"
+            },
+            {
+              "from": "agc",
+              "to": "routing",
+              "style": "request",
+              "label": "writes"
+            },
+            {
+              "from": "maas-controller",
+              "to": "policy-slot",
+              "style": "request",
+              "label": "writes"
+            }
+          ],
+          "legend": [
+            {
+              "style": "critical-outline",
+              "label": "removed after cut-over"
+            },
+            {
+              "style": "request",
+              "label": "writes"
+            },
+            {
+              "style": "moves",
+              "label": "where that moves"
+            },
+            {
+              "style": "group",
+              "label": "writer or proxy region"
+            }
+          ],
+          "footnote": "migration gate: apply all entries before deleting a route"
+        },
+        "control-plane": {
+          "columns": [
+            {
+              "heading": "CONTROL PLANE: ONE WRITER PER OBJECT",
+              "tone": "neutral",
+              "items": [
+                {
+                  "group": "control-plane"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "control-plane",
+                  "label": "Controllers",
+                  "tone": "neutral",
+                  "nodes": [
+                    "agc",
+                    "maas-controller",
+                    "gateway-controller"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "agc",
+              "to": "gateway-controller",
+              "style": "request",
+              "label": "renders"
+            },
+            {
+              "from": "maas-controller",
+              "to": "gateway-controller",
+              "style": "request",
+              "label": "policy"
+            }
+          ],
+          "legend": [
+            {
+              "style": "request",
+              "label": "writes / renders"
+            },
+            {
+              "style": "group",
+              "label": "controller region"
+            }
+          ],
+          "footnote": "one routing writer per tenant Proxy"
+        }
+      }
+    }
+  }
+}

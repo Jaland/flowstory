@@ -14,6 +14,7 @@
     "start": "npm run stop && npm run dev",
     "serve": "npm run start",
     "build": "esbuild src/index.js --bundle --format=esm --minify --outfile=dist/flowstory.min.js",
+    "layout": "node bin/cli.js build",
     "validate": "node bin/cli.js validate",
     "prompt": "node bin/cli.js prompt",
     "test": "node --test test/unit/*.spec.js",
@@ -38,6 +39,7 @@
   },
   "homepage": "https://jland-redhat.github.io/flowstory/",
   "devDependencies": {
+    "@dagrejs/dagre": "^3.1.5",
     "@playwright/test": "^1.50.0",
     "esbuild": "^0.25.12"
   }

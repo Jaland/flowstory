@@ -1,0 +1,36 @@
+{
+  "meta": { "title": "Request / Response" },
+  "layout": { "engine": "dagre", "direction": "LR" },
+  "nodes": {
+    "client": { "label": "Client", "type": "icon", "group": "outside" },
+    "cluster": { "label": "Service Cluster", "type": "boundary", "color": "#f0883e", "labelAlign": "left" },
+    "gateway": { "label": "API Gateway", "type": "container", "color": "#d2a8ff", "group": "cluster" },
+    "auth": { "label": "Auth", "sublabel": "token check", "group": "gateway", "color": "#f0883e" },
+    "router": { "label": "Router", "group": "gateway" },
+    "api": { "label": "API Server", "group": "cluster" },
+    "db": { "label": "Database", "type": "database", "group": "cluster", "color": "#3fb950" },
+    "outside": { "label": "External", "type": "boundary", "color": "#8b949e", "labelAlign": "left" }
+  },
+  "flows": {
+    "request": {
+      "label": "Request",
+      "steps": [
+        { "text": "Client sends request", "mode": "arrow", "from": "client", "to": "auth", "color": "#58a6ff", "num": 1, "glow": "gateway" },
+        { "text": "Gateway authenticates", "mode": "arrow", "from": "auth", "to": "router", "color": "#58a6ff", "num": 2 },
+        { "text": "Router forwards", "mode": "arrow", "from": "router", "to": "api", "color": "#58a6ff", "num": 3 },
+        { "text": "API queries database", "mode": "arrow", "from": "api", "to": "db", "color": "#58a6ff", "num": 4 }
+      ]
+    },
+    "response": {
+      "label": "Response",
+      "steps": [
+        { "text": "Database responds", "mode": "arrow", "from": "db", "to": "api", "color": "#3fb950", "num": 5 },
+        { "text": "API responds", "mode": "arrow", "from": "api", "to": "client", "color": "#3fb950", "num": 6 }
+      ]
+    }
+  },
+  "legend": [
+    { "label": "Request", "color": "#58a6ff" },
+    { "label": "Response", "color": "#3fb950" }
+  ]
+}

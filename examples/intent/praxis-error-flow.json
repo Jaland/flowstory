@@ -1,0 +1,22 @@
+{
+  "extends": "../../flows/praxis-v3/diagram.json",
+  "meta": {
+    "title": "Praxis v3 Inference — Invalid Key"
+  },
+  "flowOrder": ["claude", "self-hosted", "invalid-key"],
+  "defaultFlow": "invalid-key",
+  "flows": {
+    "invalid-key": {
+      "label": "Invalid Key (401)",
+      "steps": [
+        { "text": "Client sends POST /v1/messages to :8084", "mode": "arrow", "from": "user", "to": "ingress", "color": "#58a6ff", "num": 1, "yOff": -8 },
+        { "text": "Platform Ingress reaches the pre-filter", "mode": "arrow", "from": "ingress", "to": "model-to-header", "color": "#58a6ff", "num": 2, "fromRight": true, "toLeft": true, "yOff": -10, "glow": "reqF" },
+        { "text": "Praxis Policy Engine extracts the client key", "mode": "lightup", "target": "ppe", "badge": 3 },
+        { "text": "Praxis → MaaS API: validate key", "mode": "arrow", "from": "ppe", "to": "maas-api", "color": "#f0883e", "num": 4, "fromRight": true, "toLeft": true, "yOff": -8 },
+        { "text": "MaaS API: key INVALID", "mode": "arrow", "from": "maas-api", "to": "ppe", "color": "#f85149", "num": 5, "fromLeft": true, "toRight": true, "yOff": 8 },
+        { "text": "Praxis Policy Engine rejects: chain stops", "mode": "arrow", "from": "ppe", "to": "ingress", "color": "#f85149", "num": 6, "fromLeft": true, "toRight": true, "yOff": -18 },
+        { "text": "401 Unauthorized to client", "mode": "arrow", "from": "ingress", "to": "user", "color": "#f85149", "num": 7, "fromLeft": true, "toRight": true, "yOff": 10 }
+      ]
+    }
+  }
+}

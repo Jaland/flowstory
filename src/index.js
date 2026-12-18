@@ -127,6 +127,7 @@ export class FlowStory {
     const state = this._engine.state;
     state.nodes = diagram.nodes;
     state.tooltips = diagram.tooltips;
+    state.sublabelInline = diagram.render?.sublabelInline === true;
     state.isDark = this._theme.isDark;
 
     // Apply canvas dimensions from the diagram if provided
@@ -170,9 +171,21 @@ export class FlowStory {
       });
     }
 
-    // Pick the first flow as the active one
+    // Flows can be inheritance-only: `hidden: true` keeps them in the
+    // diagram for `extends` children without listing them in the UI.
+    this._hiddenFlows = new Set(
+      Object.entries(diagram.flows)
+        .filter(([, flow]) => flow && flow.hidden === true)
+        .map(([key]) => key)
+    );
+
+    // Pick the requested default flow, otherwise the first visible one.
     const flowKeys = Object.keys(state.flows);
-    state.activeFlow = flowKeys[0] || null;
+    const visibleKeys = flowKeys.filter((key) => !this._hiddenFlows.has(key));
+    state.activeFlow =
+      diagram.defaultFlow && state.flows[diagram.defaultFlow] && !this._hiddenFlows.has(diagram.defaultFlow)
+        ? diagram.defaultFlow
+        : visibleKeys[0] || flowKeys[0] || null;
 
     // Step 3: Set up StepsPanel
     const stepsEl = this._options.stepsContainer || this._options.stepsElement;
@@ -373,11 +386,19 @@ export class FlowStory {
     }
   }
 
+  _visibleFlowOrder() {
+    const state = this._engine.state;
+    const hidden = this._hiddenFlows || new Set();
+    const requested = this._diagram.flowOrder || Object.keys(state.flows);
+    const order = requested.filter((key) => !hidden.has(key));
+    return order.length ? order : Object.keys(state.flows).filter((key) => !hidden.has(key));
+  }
+
   _setupFlowSelector() {
     const select = this._options.flowSelect;
     if (!select) return;
     const state = this._engine.state;
-    const order = this._diagram.flowOrder || Object.keys(state.flows);
+    const order = this._visibleFlowOrder();
     select.innerHTML = '';
     for (const key of order) {
       const opt = document.createElement('option');
@@ -416,7 +437,7 @@ export class FlowStory {
       });
     }
     if (opts.speedBtn) {
-      const speeds = [1, 2, 0.5];
+      const speeds = [1, 2, 3, 0.5];
       let si = 0;
       opts.speedBtn.addEventListener('click', () => {
         si = (si + 1) % speeds.length;
@@ -477,6 +498,7 @@ export class FlowStory {
       glowing: state.glowing,
       fading: state.fading,
       nodes: state.nodes,
+      sublabelInline: state.sublabelInline === true,
     };
 
     // Draw all nodes (boundaries, containers, sections, boxes)
@@ -598,7 +620,7 @@ export class FlowStory {
           this._stepsPanel.init(this._engine.state.flows[this._engine.state.activeFlow]);
         }
       },
-      flowOrder: this._diagram.flowOrder || Object.keys(state.flows),
+      flowOrder: this._visibleFlowOrder(),
     });
 
     this._playback.onChange((event) => {

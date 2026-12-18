@@ -35,6 +35,85 @@
  *     fading        — { [key]: timestamp } for fade-in animations
  */
 
+/**
+ * Wrap text to a maximum width using the context's current font.
+ * Falls back to character splitting for a single overlong token.
+ */
+function wrapText(ctx, text, maxWidth) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+
+  const pushWord = (word) => {
+    const candidate = line ? `${line} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !line) {
+      line = candidate;
+      return;
+    }
+    lines.push(line);
+    line = word;
+  };
+
+  for (const word of words) {
+    if (ctx.measureText(word).width > maxWidth && !line) {
+      let part = '';
+      for (const chunk of word.split(/(?<=-)/)) {
+        if (ctx.measureText(part + chunk).width <= maxWidth || !part) {
+          part += chunk;
+        } else {
+          lines.push(part);
+          part = chunk;
+        }
+        while (ctx.measureText(part).width > maxWidth && part.length > 1) {
+          let cut = part.length - 1;
+          while (cut > 1 && ctx.measureText(part.slice(0, cut)).width > maxWidth) cut -= 1;
+          lines.push(part.slice(0, cut));
+          part = part.slice(cut);
+        }
+      }
+      line = part;
+    } else {
+      pushWord(word);
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+/** Draw label and sublabel on one line. Returns false if they do not fit. */
+function drawInlineSublabel(ctx, label, sublabel, centerX, centerY, maxWidth, fs, colors) {
+  let subFs = Math.max(fs - 3, 9);
+  while (subFs > 8) {
+    ctx.font = `bold ${fs}px system-ui`;
+    const labelW = ctx.measureText(label).width;
+    ctx.font = `${subFs}px system-ui`;
+    const subW = ctx.measureText(sublabel).width;
+    const gap = fs * 0.5;
+    if (labelW + gap + subW <= maxWidth) {
+      const startX = centerX - (labelW + gap + subW) / 2;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `bold ${fs}px system-ui`;
+      ctx.fillStyle = colors.txt;
+      ctx.fillText(label, startX, centerY);
+      ctx.font = `${subFs}px system-ui`;
+      ctx.fillStyle = colors.dim;
+      ctx.fillText(sublabel, startX + labelW + gap, centerY);
+      return true;
+    }
+    subFs -= 1;
+  }
+  return false;
+}
+
+/** Draw centered lines and return the vertical space used. */
+function drawCenteredLines(ctx, lines, centerX, startY, lineHeight) {
+  lines.forEach((line, index) => {
+    ctx.fillText(line, centerX, startY + index * lineHeight);
+  });
+  return lines.length * lineHeight;
+}
+
 export class Renderer {
   // -----------------------------------------------------------------------
   // drawBox — render a single node (icon, plugin, or regular box)
@@ -140,20 +219,57 @@ export class Renderer {
 
       // --- Label text (centered in the body) ---
       const fs = node.fontSize || 16;
+      const subFs = Math.max(fs - 3, 11);
+      const maxTextWidth = Math.max(ts(24), w - ts(16));
+      const labelLH = ts(fs * 1.1);
+      const subLH = ts(subFs * 1.1);
+      const subGap = ts(0);
+
       ctx.fillStyle = colors.txt;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const labelY = y + ellipseHeight + bodyHeight / 2;
 
-      if (node.sublabel) {
+      const bodyCenterY = y + ellipseHeight + bodyHeight / 2;
+      const inlineDrawn =
+        context.sublabelInline &&
+        node.sublabel &&
+        !node.soon &&
+        drawInlineSublabel(
+          ctx,
+          node.label || '',
+          node.sublabel,
+          centerX,
+          bodyCenterY,
+          maxTextWidth,
+          ts(fs),
+          colors
+        );
+
+      if (!inlineDrawn) {
         ctx.font = `bold ${ts(fs)}px system-ui`;
-        ctx.fillText(node.label, centerX, labelY - ts(8));
-        ctx.font = `${ts(Math.max(fs - 3, 11))}px system-ui`;
-        ctx.fillStyle = colors.dim;
-        ctx.fillText(node.sublabel, centerX, labelY + ts(8));
-      } else {
+        const labelLines = wrapText(ctx, node.label || '', maxTextWidth);
+        let subLines = [];
+        if (node.sublabel) {
+          ctx.font = `${ts(subFs)}px system-ui`;
+          subLines = wrapText(ctx, node.sublabel, maxTextWidth);
+        }
+
+        const totalHeight =
+          labelLines.length * labelLH +
+          (subLines.length ? subGap + subLines.length * subLH : 0);
+        let cursorY = bodyCenterY - totalHeight / 2 + labelLH / 2;
+
         ctx.font = `bold ${ts(fs)}px system-ui`;
-        ctx.fillText(node.label, centerX, labelY);
+        ctx.fillStyle = colors.txt;
+        drawCenteredLines(ctx, labelLines, centerX, cursorY, labelLH);
+        cursorY += labelLines.length * labelLH;
+
+        if (subLines.length) {
+          cursorY += subGap + subLH / 2;
+          ctx.font = `${ts(subFs)}px system-ui`;
+          ctx.fillStyle = colors.dim;
+          drawCenteredLines(ctx, subLines, centerX, cursorY, subLH);
+        }
       }
 
       // --- Numbered badge circles ---
@@ -211,35 +327,67 @@ export class Renderer {
 
     // --- Label text ---
     const fs = node.fs || 16;
+    const subFs = Math.max(fs - 3, 11);
+    const maxTextWidth = Math.max(ts(24), w - ts(16));
+    const centerX = x + w / 2;
+    const labelLH = ts(fs * 1.1);
+    const subLH = ts(subFs * 1.1);
+    const soonLH = ts(11);
+    const subGap = ts(0);
+
     ctx.fillStyle = colors.txt;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    if (node.soon && !node.sublabel) {
-      // Label + "COMING SOON" badge (no sublabel)
+    const inlineDrawn =
+      context.sublabelInline &&
+      node.sublabel &&
+      !node.soon &&
+      drawInlineSublabel(
+        ctx,
+        node.label || '',
+        node.sublabel,
+        centerX,
+        y + h / 2,
+        maxTextWidth,
+        ts(fs),
+        colors
+      );
+
+    if (!inlineDrawn) {
       ctx.font = `bold ${ts(fs)}px system-ui`;
-      ctx.fillText(node.label, x + w / 2, y + h / 2 - ts(6));
-      ctx.font = `bold ${ts(9)}px system-ui`;
-      ctx.fillStyle = '#f0883e';
-      ctx.fillText('COMING SOON', x + w / 2, y + h / 2 + ts(8));
-    } else if (node.sublabel) {
-      // Label + sublabel, optionally with "COMING SOON"
-      ctx.font = `bold ${ts(fs)}px system-ui`;
-      ctx.fillText(node.label, x + w / 2, y + h / 2 - ts(8));
-      ctx.font = `${ts(Math.max(fs - 3, 11))}px system-ui`;
-      ctx.fillStyle = colors.dim;
-      if (node.soon) {
-        ctx.fillText(node.sublabel, x + w / 2, y + h / 2 + ts(6));
-        ctx.font = `bold ${ts(8)}px system-ui`;
-        ctx.fillStyle = '#f0883e';
-        ctx.fillText('COMING SOON', x + w / 2, y + h / 2 + ts(16));
-      } else {
-        ctx.fillText(node.sublabel, x + w / 2, y + h / 2 + ts(8));
+      const labelLines = wrapText(ctx, node.label || '', maxTextWidth);
+      let subLines = [];
+      if (node.sublabel) {
+        ctx.font = `${ts(subFs)}px system-ui`;
+        subLines = wrapText(ctx, node.sublabel, maxTextWidth);
       }
-    } else {
-      // Simple centered label
+
+      const totalHeight =
+        labelLines.length * labelLH +
+        (subLines.length ? subGap + subLines.length * subLH : 0) +
+        (node.soon ? ts(4) + soonLH : 0);
+      let cursorY = y + h / 2 - totalHeight / 2 + labelLH / 2;
+
       ctx.font = `bold ${ts(fs)}px system-ui`;
-      ctx.fillText(node.label, x + w / 2, y + h / 2);
+      ctx.fillStyle = colors.txt;
+      drawCenteredLines(ctx, labelLines, centerX, cursorY, labelLH);
+      cursorY += labelLines.length * labelLH;
+
+      if (subLines.length) {
+        cursorY += subGap + subLH / 2;
+        ctx.font = `${ts(subFs)}px system-ui`;
+        ctx.fillStyle = colors.dim;
+        drawCenteredLines(ctx, subLines, centerX, cursorY, subLH);
+        cursorY += subLines.length * subLH;
+      }
+
+      if (node.soon) {
+        cursorY += ts(4) + soonLH / 2;
+        ctx.font = `bold ${ts(9)}px system-ui`;
+        ctx.fillStyle = '#f0883e';
+        ctx.fillText('COMING SOON', centerX, cursorY);
+      }
     }
 
     // --- Numbered badge circles ---
@@ -325,13 +473,18 @@ export class Renderer {
   drawBoundary(ctx, key, node, context) {
     if (!node || node.type !== 'boundary') return;
 
-    const { tx, ty, ts, colors } = context;
+    const { tx, ty, ts, colors, glowing } = context;
+    const isGlow = glowing && glowing.has(key);
 
     ctx.save();
+    if (isGlow) {
+      ctx.shadowColor = node.color || colors.bdr;
+      ctx.shadowBlur = ts(22);
+    }
     ctx.beginPath();
     ctx.roundRect(tx(node.x), ty(node.y), ts(node.w), ts(node.h), ts(14));
-    ctx.strokeStyle = colors.bdr;
-    ctx.lineWidth = ts(2.5);
+    ctx.strokeStyle = isGlow ? (node.color || colors.bdr) + 'cc' : colors.bdr;
+    ctx.lineWidth = ts(isGlow ? 3 : 2.5);
     ctx.setLineDash([ts(10), ts(8)]);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -381,7 +534,7 @@ export class Renderer {
    *   }
    * @param {object} context — { tx, ty, ts, isDark }
    */
-  drawSections(ctx, sections, context) {
+  drawSections(ctx, sections, context, container) {
     if (!sections || sections.length === 0) return;
 
     const { tx, ty, ts, isDark } = context;
@@ -389,8 +542,14 @@ export class Renderer {
     ctx.save();
 
     sections.forEach(sec => {
+      const x = sec.x != null ? sec.x : (container ? container.x + 12 : 0);
+      const y = sec.y;
+      const w = sec.w != null ? sec.w : (container ? container.w - 24 : 0);
+      const h = sec.h != null ? sec.h : sec.height;
+      if (!Number.isFinite(y) || !Number.isFinite(h)) return;
+
       ctx.beginPath();
-      ctx.roundRect(tx(sec.x), ty(sec.y), ts(sec.w), ts(sec.h), ts(8));
+      ctx.roundRect(tx(x), ty(y), ts(w), ts(h), ts(8));
 
       // Translucent fill
       ctx.fillStyle = isDark
@@ -415,8 +574,8 @@ export class Renderer {
           : sec.color + '99';
         ctx.textAlign = 'left';
 
-        const lx = sec.labelX != null ? sec.labelX : sec.x + 12;
-        const ly = sec.labelY != null ? sec.labelY : sec.y + 12;
+        const lx = sec.labelX != null ? sec.labelX : x + 12;
+        const ly = sec.labelY != null ? sec.labelY : y + 12;
         ctx.fillText(sec.label, tx(lx), ty(ly));
       }
     });
@@ -544,7 +703,7 @@ export class Renderer {
     for (const key of keys) {
       const node = nodes[key];
       if (node.type === 'container' && node.sections) {
-        this.drawSections(ctx, node.sections, context);
+        this.drawSections(ctx, node.sections, context, node);
       }
     }
 

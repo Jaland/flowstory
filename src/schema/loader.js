@@ -21,50 +21,57 @@ const SIDE_FLAG_MAP = {
  *
  * - If `source` is a string it is treated as a URL and fetched.
  * - If `source` is an object it is used directly.
+ * - `extends` and the fetched diagram chain are merged before validation.
  * - The diagram is validated; an Error is thrown if validation fails.
  * - Defaults are applied for canvas, node properties, and step edges.
  * - The user-friendly `edge` object on steps is normalized to the flat
  *   flag format the engine and renderer expect.
  *
  * @param {string|object} source -- URL string or diagram object
+ * @param {object} [options]
+ * @param {function(string): Promise<object>} [options.resolveExtends] --
+ *   required when `source` is an object that uses `extends`
  * @returns {Promise<object>} Normalized diagram ready for the engine.
  * @throws {Error} on fetch failure, parse failure, or validation errors.
  */
-export async function loadDiagram(source) {
+export async function loadDiagram(source, options = {}) {
   let diagram;
 
-  // ----------------------------------------------------------------
-  // 1. Acquire the raw diagram
-  // ----------------------------------------------------------------
   if (typeof source === 'string') {
-    const response = await fetch(source);
-    if (!response.ok) {
-      throw new Error(
-        `Failed to fetch diagram from "${source}": ${response.status} ${response.statusText}`
-      );
-    }
-    try {
-      diagram = await response.json();
-    } catch (e) {
-      throw new Error(
-        `Failed to parse diagram JSON from "${source}": ${e.message}`
-      );
-    }
+    diagram = await fetchRawDiagram(source);
   } else if (source != null && typeof source === 'object' && !Array.isArray(source)) {
-    // Deep-clone so we don't mutate the caller's object
     diagram = JSON.parse(JSON.stringify(source));
+    if (diagram.extends !== undefined) {
+      if (typeof options.resolveExtends !== 'function') {
+        throw new Error(
+          'loadDiagram(): an object with "extends" requires options.resolveExtends'
+        );
+      }
+      const parents = toArray(diagram.extends);
+      let merged = {};
+      for (const parent of parents) {
+        const parentDiagram = await options.resolveExtends(parent);
+        merged = mergeDiagrams(merged, parentDiagram);
+      }
+      delete diagram.extends;
+      diagram = mergeDiagrams(merged, diagram);
+    }
   } else {
     throw new Error('loadDiagram() expects a URL string or a diagram object');
   }
 
-  // ----------------------------------------------------------------
-  // 2. Auto-fix common AI-generation patterns before validation
-  // ----------------------------------------------------------------
+  return normalizeDiagram(diagram);
+}
+
+/**
+ * Validate, apply defaults, and normalize an already merged diagram.
+ * Shared by the URL loader and the Node file loader.
+ */
+export function normalizeDiagram(diagram) {
+  // Auto-fix common AI-generation patterns before validation
   autoFixDiagram(diagram);
 
-  // ----------------------------------------------------------------
-  // 3. Validate
-  // ----------------------------------------------------------------
+  // Validate
   const result = validateDiagram(diagram);
   if (!result.valid) {
     throw new Error(
@@ -72,9 +79,7 @@ export async function loadDiagram(source) {
     );
   }
 
-  // ----------------------------------------------------------------
-  // 3. Apply defaults
-  // ----------------------------------------------------------------
+  // Apply defaults
   applyCanvasDefaults(diagram);
   applyNodeDefaults(diagram.nodes);
   applyFlowDefaults(diagram.flows);
@@ -83,12 +88,96 @@ export async function loadDiagram(source) {
   if (diagram.tooltips === undefined)  diagram.tooltips  = {};
   if (diagram.inspector === undefined) diagram.inspector = {};
 
-  // ----------------------------------------------------------------
-  // 4. Normalize step edges (user-friendly -> engine flat format)
-  // ----------------------------------------------------------------
+  // Normalize step edges (user-friendly -> engine flat format)
   normalizeAllStepEdges(diagram.flows);
 
   return diagram;
+}
+
+/**
+ * Recursively fetch a diagram and every parent in its `extends` chain.
+ * Parents are merged left to right, then the child overrides them.
+ */
+async function fetchRawDiagram(source, seen = new Set()) {
+  if (seen.has(source)) {
+    throw new Error(`Circular "extends" chain at "${source}"`);
+  }
+  seen.add(source);
+
+  const response = await fetch(source);
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch diagram from "${source}": ${response.status} ${response.statusText}`
+    );
+  }
+  let diagram;
+  try {
+    diagram = await response.json();
+  } catch (e) {
+    throw new Error(
+      `Failed to parse diagram JSON from "${source}": ${e.message}`
+    );
+  }
+
+  if (diagram.extends === undefined) return diagram;
+
+  let merged = {};
+  for (const parent of toArray(diagram.extends)) {
+    const href = resolveHref(parent, source);
+    const parentDiagram = await fetchRawDiagram(href, seen);
+    merged = mergeDiagrams(merged, parentDiagram);
+  }
+  delete diagram.extends;
+  return mergeDiagrams(merged, diagram);
+}
+
+function resolveHref(parent, base) {
+  try {
+    return new URL(parent, base).href;
+  } catch {
+    if (typeof document !== 'undefined') {
+      return new URL(parent, new URL(base, document.baseURI)).href;
+    }
+    throw new Error(`Cannot resolve extends path "${parent}" from "${base}"`);
+  }
+}
+
+function toArray(value) {
+  return Array.isArray(value) ? value : [value];
+}
+
+/**
+ * Merge a parent diagram into a child. Objects merge by key; arrays and
+ * scalars are replaced. For nodes, tooltips, and flows this means a child
+ * can override one entry without restating the rest.
+ */
+export function mergeDiagrams(base, ext) {
+  const out = deepMerge(base || {}, ext || {});
+  delete out.extends;
+  return out;
+}
+
+function deepMerge(base, ext) {
+  if (!isPlainObject(base) || !isPlainObject(ext)) {
+    return clone(ext);
+  }
+  const out = clone(base);
+  for (const [key, value] of Object.entries(ext)) {
+    if (isPlainObject(out[key]) && isPlainObject(value)) {
+      out[key] = deepMerge(out[key], value);
+    } else {
+      out[key] = clone(value);
+    }
+  }
+  return out;
+}
+
+function isPlainObject(value) {
+  return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function clone(value) {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
 // ====================================================================

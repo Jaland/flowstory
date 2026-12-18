@@ -35,6 +35,8 @@ This is how the original AI Gateway visualizer was built — no plugins needed.
 
 5. Keep iterating until it looks right
 
+**Snapshot before regenerating**: when an AI pass replaces an existing diagram, keep the previous version so you can go back. Copy the flow's `diagram.json`, `diagram.layout.json`, `index.html`, and `INTENT.md` to `history/<flow>/<YYYY-MM-DD_HHMMSS>/` first. The `history/` folder sits at the repository root and is git ignored, so snapshots never reach the published site or version control.
+
 **Why this works**: Claude can see your screenshots and adjust exact pixel coordinates, colors, and layout. The back-and-forth converges fast — usually 5-10 iterations for a polished diagram.
 
 ### Option B: Claude Code + Frontend Design Plugin (Better Initial Aesthetics)
@@ -54,9 +56,24 @@ Install the optional frontend-design plugin for higher-quality initial UI genera
 
 ### Option C: Other AI Tools (GPT, Gemini, etc.)
 
-Any AI tool can generate FlowStory diagrams. Copy the prompt from `docs/agent-prompt.md` (or run `npx flowstory prompt`) and paste it into your tool of choice. It contains the full JSON schema and examples.
+Any AI tool can generate FlowStory diagrams. Run `npx flowstory prompt` (or paste [docs/schema.md](schema.md)) into your tool of choice. It contains the schema, examples, and authoring workflow.
 
 The screenshot feedback loop is specific to Claude Code (which accepts image input in the CLI). With other tools, you may need to describe layout issues in words instead of screenshots.
+
+### Option D: Self-contained HTML output
+
+For a single portable file, ask the agent to embed the diagram JSON inline and load the published CSS and engine:
+
+```html
+<link rel="stylesheet" href="https://jland-redhat.github.io/flowstory/templates/style.css">
+<script type="module">
+  import { FlowStory } from 'https://jland-redhat.github.io/flowstory/src/index.js';
+  const viz = new FlowStory(document.getElementById('fs-canvas'));
+  await viz.load({ /* diagram JSON here */ });
+</script>
+```
+
+Use this when the result must be emailed, dropped in a docs folder, or hosted without a build step. Use the repository flow layout when the diagram will be maintained and rebuilt.
 
 ## Quick Start
 

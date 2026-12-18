@@ -6,6 +6,14 @@ This fork hosts interactive architecture diagrams for AI Gateway and MaaS. Brows
 
 ## Architecture Flows
 
+Current diagram:
+
+| Flow | Link |
+|------|------|
+| Praxis v3 Inference | [Open](https://jaland.github.io/flowstory/flows/praxis-v3/index.html) |
+
+Older diagrams are archived in [Archived Flows](https://jaland.github.io/flowstory/flows/archive.html):
+
 | Flow | Link |
 |------|------|
 | AI Inference Gateway | [Open](https://jaland.github.io/flowstory/flows/ai-gateway/index.html) |
@@ -14,6 +22,8 @@ This fork hosts interactive architecture diagrams for AI Gateway and MaaS. Brows
 | MaaS Multi-Tenancy | [Open](https://jaland.github.io/flowstory/flows/maas-multi-tenancy.html) |
 | Multi-Cluster Minting & Inference | [Open](https://jaland.github.io/flowstory/flows/multicluster-minting-inference.html) |
 | Multi-Tenancy Deployment | [Open](https://jaland.github.io/flowstory/flows/maas-multi-tenancy-deployment.html) |
+| External Models through Praxis | [Open](https://jaland.github.io/flowstory/flows/external-model-praxis/index.html) |
+| Tokenomics and Metering Service | [Open](https://jaland.github.io/flowstory/flows/metering-service/index.html) |
 
 ## Examples
 
@@ -24,7 +34,7 @@ This fork hosts interactive architecture diagrams for AI Gateway and MaaS. Brows
 
 **No install needed.** Open Claude Code, paste one prompt, get an animated diagram.
 
-**[Quick Start Guide](docs/quick-start-prompt.md)** — step-by-step instructions with the prompt to copy-paste.
+**[Getting Started](docs/getting-started.md)** — authoring workflows, from prompt to polished diagram. The canonical schema is [docs/schema.md](docs/schema.md); start diagrams from [docs/intent.md](docs/intent.md).
 
 ## Viewing Diagrams Locally
 
@@ -41,6 +51,17 @@ http://localhost:9000/
 http://localhost:9000/flows/maas-inference.html
 ```
 
+## Static Comparison Graphs
+
+Render the document-style `views.compare` graphs as SVG or PNG:
+
+```bash
+flowstory build diagram.json --view compare --all-flows
+flowstory export diagram.json --view compare --flow comparison -o comparison.png
+```
+
+Example output: `flows/external-model-praxis/diagram.compare.*.svg`.
+
 **One-liner alternative** (no npm needed):
 
 ```bash
@@ -49,8 +70,11 @@ python3 -m http.server 9000
 
 ## For AI Agents
 
-- [CLAUDE.md](CLAUDE.md) — complete schema reference
-- [docs/agent-prompt.md](docs/agent-prompt.md) — copy-pasteable prompt for any AI tool
+- [docs/schema.md](docs/schema.md) — canonical schema and authoring workflow
+- [docs/intent.md](docs/intent.md) — intent spec template and working base schemas
+- [CLAUDE.md](CLAUDE.md) — short entry point for coding agents
+- [docs/adr/](docs/adr/) — architecture decisions
+- `.claude/skills/adr-to-flowstory/` — ADR to diagram workflow skill
 
 ## Links
 
