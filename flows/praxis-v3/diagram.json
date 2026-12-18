@@ -1,0 +1,2261 @@
+{
+  "meta": {
+    "title": "Praxis v3 Inference",
+    "author": "James Land"
+  },
+  "canvas": {
+    "width": 1600,
+    "height": 1320
+  },
+  "layout": {
+    "engine": "manual"
+  },
+  "flowOrder": [
+    "self-hosted",
+    "anthropic",
+    "openai",
+    "auth-failure"
+  ],
+  "defaultFlow": "self-hosted",
+  "nodes": {
+    "user": {
+      "label": "Client / Agent",
+      "type": "icon",
+      "x": 20,
+      "y": 480,
+      "w": 120,
+      "h": 60
+    },
+    "cluster": {
+      "label": "OCP Cluster",
+      "type": "boundary",
+      "labelAlign": "left",
+      "color": "#f0883e",
+      "x": 200,
+      "y": 90,
+      "w": 1010,
+      "h": 1160
+    },
+    "praxis": {
+      "label": "Praxis Proxy (Rust / Pingora)",
+      "type": "container",
+      "group": "cluster",
+      "color": "#d2a8ff",
+      "x": 460,
+      "y": 120,
+      "w": 560,
+      "h": 760
+    },
+    "ingress": {
+      "label": "Platform Ingress",
+      "group": "cluster",
+      "sublabel": "Gateway API / Route / LoadBalancer",
+      "color": "#8b949e",
+      "x": 225,
+      "y": 455,
+      "w": 200,
+      "h": 90
+    },
+    "reqF": {
+      "label": "Request Filters",
+      "type": "container",
+      "group": "praxis",
+      "color": "#58a6ff",
+      "x": 480,
+      "y": 150,
+      "w": 520,
+      "h": 504
+    },
+    "respF": {
+      "label": "Response Filters",
+      "type": "container",
+      "group": "praxis",
+      "color": "#3fb950",
+      "x": 480,
+      "y": 684,
+      "w": 520,
+      "h": 160
+    },
+    "maas-api": {
+      "label": "MaaS API",
+      "group": "cluster",
+      "sublabel": "key validation, identity, subscription",
+      "color": "#f0883e",
+      "x": 1045,
+      "y": 250,
+      "w": 150,
+      "h": 80
+    },
+    "external-models": {
+      "label": "External Models",
+      "type": "boundary",
+      "labelAlign": "left",
+      "color": "#8b949e",
+      "x": 1290,
+      "y": 160,
+      "w": 250,
+      "h": 200
+    },
+    "anthropic": {
+      "label": "Anthropic",
+      "group": "external-models",
+      "sublabel": "claude-*",
+      "color": "#8b949e",
+      "x": 1305,
+      "y": 190,
+      "w": 220,
+      "h": 60
+    },
+    "openai": {
+      "label": "OpenAI",
+      "group": "external-models",
+      "sublabel": "gpt-*",
+      "color": "#8b949e",
+      "x": 1305,
+      "y": 260,
+      "w": 220,
+      "h": 60
+    },
+    "llm-scheduler": {
+      "label": "llm-d Scheduler / EPP",
+      "type": "container",
+      "group": "cluster",
+      "color": "#79c0ff",
+      "x": 470,
+      "y": 920,
+      "w": 340,
+      "h": 80
+    },
+    "sched": {
+      "label": "Endpoint Picker",
+      "sublabel": "Pod Selection",
+      "group": "llm-scheduler",
+      "color": "#79c0ff",
+      "fontSize": 12,
+      "x": 485,
+      "y": 948,
+      "w": 310,
+      "h": 40
+    },
+    "infPool": {
+      "label": "Inference Pool",
+      "type": "boundary",
+      "labelAlign": "left",
+      "color": "#8b949e",
+      "group": "cluster",
+      "x": 460,
+      "y": 1040,
+      "w": 560,
+      "h": 180
+    },
+    "sidecar": {
+      "label": "Sidecar",
+      "group": "infPool",
+      "sublabel": "P/D transaction coordinator",
+      "color": "#8b949e",
+      "fontSize": 13,
+      "x": 690,
+      "y": 1070,
+      "w": 140,
+      "h": 36
+    },
+    "decode": {
+      "label": "vLLM",
+      "group": "infPool",
+      "sublabel": "Decode Pod A",
+      "color": "#d2a8ff",
+      "fontSize": 14,
+      "x": 485,
+      "y": 1120,
+      "w": 175,
+      "h": 64,
+      "stackCount": 2,
+      "stackOffset": {
+        "dx": -8,
+        "dy": -5
+      }
+    },
+    "nixl": {
+      "label": "NIXL",
+      "group": "infPool",
+      "sublabel": "KV Transfer (KVXfer)",
+      "color": "#8b949e",
+      "fontSize": 13,
+      "x": 690,
+      "y": 1125,
+      "w": 140,
+      "h": 54
+    },
+    "prefill": {
+      "label": "vLLM",
+      "group": "infPool",
+      "sublabel": "Prefill Pod B",
+      "color": "#d2a8ff",
+      "fontSize": 14,
+      "x": 860,
+      "y": 1120,
+      "w": 165,
+      "h": 64,
+      "stackCount": 2,
+      "stackOffset": {
+        "dx": -8,
+        "dy": -5
+      }
+    },
+    "model-to-header": {
+      "label": "Model to Header Plugin",
+      "group": "reqF",
+      "sublabel": "body.model \u2192 X-Gateway-Model-Name (default)",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 182,
+      "w": 520,
+      "h": 44
+    },
+    "ppe": {
+      "label": "Praxis Policy Engine (PPE)",
+      "group": "reqF",
+      "sublabel": "auth + API Key Injection; calls MaaS API",
+      "color": "#f0883e",
+      "fontSize": 13,
+      "x": 480,
+      "y": 232,
+      "w": 520,
+      "h": 44
+    },
+    "model-selection": {
+      "label": "model_selection",
+      "group": "reqF",
+      "sublabel": "selects the serving model from candidates",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 282,
+      "w": 520,
+      "h": 44
+    },
+    "llmisvc-model-provider-resolver": {
+      "label": "llmisvc_model_provider_resolver",
+      "group": "reqF",
+      "sublabel": "selected model \u2192 provider; rewrites model header",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 332,
+      "w": 520,
+      "h": 44
+    },
+    "provider-route": {
+      "label": "provider_route",
+      "group": "reqF",
+      "sublabel": "finalizes the upstream cluster",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 382,
+      "w": 520,
+      "h": 44
+    },
+    "translation": {
+      "label": "api-translation",
+      "group": "reqF",
+      "sublabel": "dialect adapter after provider_route; no-op on native dialect",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 432,
+      "w": 520,
+      "h": 44
+    },
+    "guardrails": {
+      "label": "guardrails",
+      "group": "reqF",
+      "sublabel": "request safety check",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 482,
+      "w": 520,
+      "h": 44
+    },
+    "apikey": {
+      "label": "API Key Injection",
+      "group": "reqF",
+      "sublabel": "part of PPE; client key \u2192 provider key",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 532,
+      "w": 520,
+      "h": 44
+    },
+    "lb": {
+      "label": "headers + load_balancer",
+      "group": "reqF",
+      "sublabel": "Host, SNI, TLS connection pool",
+      "color": "#58a6ff",
+      "fontSize": 13,
+      "x": 480,
+      "y": 582,
+      "w": 520,
+      "h": 44
+    },
+    "token-count": {
+      "label": "token_count",
+      "group": "respF",
+      "sublabel": "parse usage, including streaming",
+      "color": "#3fb950",
+      "fontSize": 13,
+      "x": 480,
+      "y": 716,
+      "w": 520,
+      "h": 44
+    },
+    "guardrails-resp": {
+      "label": "guardrails",
+      "group": "respF",
+      "sublabel": "response safety check",
+      "color": "#3fb950",
+      "fontSize": 13,
+      "x": 480,
+      "y": 772,
+      "w": 520,
+      "h": 44
+    }
+  },
+  "tooltips": {
+    "praxis": {
+      "title": "Praxis Proxy",
+      "description": "Rust AI proxy built on Pingora. Hosts the listener and both filter chains.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Runs In",
+          "OCP Cluster"
+        ],
+        [
+          "Config",
+          "Proxy (AGC) + Policy (maas-controller)"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis",
+          "https://github.com/praxis-proxy/praxis"
+        ],
+        [
+          "Pingora",
+          "https://github.com/cloudflare/pingora"
+        ]
+      ]
+    },
+    "ingress": {
+      "title": "Platform ingress",
+      "description": "Forwards client traffic to the Praxis proxy. Can be a Gateway API provider, a Route, or a LoadBalancer Service.",
+      "details": [
+        [
+          "Deployed By",
+          "Platform"
+        ],
+        [
+          "Target",
+          "Praxis filter chain"
+        ],
+        [
+          "Input",
+          "POST /v1/messages"
+        ]
+      ],
+      "links": []
+    },
+    "model-to-header": {
+      "title": "Model to Header Plugin",
+      "description": "Pre-filter. Buffers the request body and promotes body.model to X-Gateway-Model-Name (default, configurable). Everything downstream keys on that header.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Input",
+          "body.model"
+        ],
+        [
+          "Output",
+          "X-Gateway-Model-Name header"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis AI",
+          "https://github.com/praxis-proxy/ai/tree/main/filters/src/inference"
+        ]
+      ]
+    },
+    "ppe": {
+      "title": "Praxis Policy Engine (PPE)",
+      "description": "Authenticates the caller and calls the MaaS API. On success it injects identity headers and then performs API Key Injection (provider credential) for the rest of the chain.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Calls",
+          "MaaS API"
+        ],
+        [
+          "On Failure",
+          "401"
+        ]
+      ],
+      "links": [
+        [
+          "MaaS",
+          "https://github.com/opendatahub-io/models-as-a-service"
+        ]
+      ]
+    },
+    "guardrails": {
+      "title": "guardrails",
+      "description": "AIGuardrail binds a NeMo Guardrails server deployed by TrustyAI. Named checks evaluate at request Input and/or response Output phase and fail closed.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Provider",
+          "NeMo Guardrails via TrustyAI"
+        ],
+        [
+          "Phases",
+          "request / response"
+        ],
+        [
+          "Fail Mode",
+          "fail-closed"
+        ]
+      ],
+      "links": []
+    },
+    "translation": {
+      "title": "api-translation",
+      "description": "One adapter per client dialect x backend dialect pair. Hooks on_selected_upstream_request_body, so it runs only after provider_route resolves the upstream. Native-dialect traffic passes through unchanged.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Adapters",
+          "messages_to_chat_completions / openai_chat_completions_to_anthropic (+ _stream)"
+        ],
+        [
+          "Gate",
+          "on_selected_upstream_request_body"
+        ],
+        [
+          "Native dialect",
+          "no-op"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis AI anthropic adapters",
+          "https://github.com/praxis-proxy/ai/tree/main/apis/src/anthropic"
+        ]
+      ]
+    },
+    "apikey": {
+      "title": "API Key Injection",
+      "description": "Part of PPE. Strips the client credential and injects the provider credential for the selected cluster. Secrets stay in the pod, not in client requests.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "PPE"
+        ],
+        [
+          "Secret Source",
+          "Kubernetes Secret"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis",
+          "https://github.com/praxis-proxy/praxis"
+        ]
+      ]
+    },
+    "lb": {
+      "title": "headers + load_balancer",
+      "description": "Sets Host and SNI, originates TLS to the provider, and maintains the connection pool.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Output",
+          "TLS with SNI"
+        ],
+        [
+          "Pool",
+          "idle connection pool"
+        ]
+      ],
+      "links": [
+        [
+          "Pingora",
+          "https://github.com/cloudflare/pingora"
+        ]
+      ]
+    },
+    "token-count": {
+      "title": "token_count",
+      "description": "Parses token usage from the response, including the final streaming event.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Streaming",
+          "reads the final usage event"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis",
+          "https://github.com/praxis-proxy/praxis"
+        ]
+      ]
+    },
+    "guardrails-resp": {
+      "title": "guardrails",
+      "description": "Runs the response safety check.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Phase",
+          "Response"
+        ]
+      ],
+      "links": []
+    },
+    "maas-api": {
+      "title": "MaaS API",
+      "description": "Validates client API keys and returns identity plus subscription metadata.",
+      "details": [
+        [
+          "Deployed By",
+          "TBD"
+        ],
+        [
+          "Runs In",
+          "MaaS deployment"
+        ],
+        [
+          "Returns",
+          "identity + subscription"
+        ]
+      ],
+      "links": [
+        [
+          "MaaS",
+          "https://github.com/opendatahub-io/models-as-a-service"
+        ]
+      ]
+    },
+    "anthropic": {
+      "title": "Anthropic",
+      "description": "External Anthropic API.",
+      "details": [
+        [
+          "Endpoint",
+          "api.anthropic.com:443"
+        ],
+        [
+          "Dialect",
+          "Anthropic native"
+        ]
+      ],
+      "links": [
+        [
+          "Docs",
+          "https://docs.anthropic.com"
+        ]
+      ]
+    },
+    "openai": {
+      "title": "OpenAI",
+      "description": "External OpenAI API.",
+      "details": [
+        [
+          "Endpoint",
+          "api.openai.com:443"
+        ],
+        [
+          "Dialect",
+          "OpenAI"
+        ]
+      ],
+      "links": [
+        [
+          "Docs",
+          "https://platform.openai.com/docs"
+        ]
+      ]
+    },
+    "model-selection": {
+      "title": "model_selection",
+      "description": "Selects the serving model from the candidate set the controller rendered, using the model header.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Input",
+          "X-Gateway-Model-Name"
+        ],
+        [
+          "Selects",
+          "serving model from controller-rendered candidates"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis AI",
+          "https://github.com/praxis-proxy/ai/tree/main/filters/src/inference"
+        ]
+      ]
+    },
+    "llmisvc-model-provider-resolver": {
+      "title": "llmisvc_model_provider_resolver",
+      "description": "Resolves the selected model to its provider and rewrites the model header to the selected target.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Resolves",
+          "selected model \u2192 provider"
+        ],
+        [
+          "Rewrites",
+          "model header to target"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis AI",
+          "https://github.com/praxis-proxy/ai/tree/main/filters/src/inference"
+        ]
+      ]
+    },
+    "provider-route": {
+      "title": "provider_route",
+      "description": "Finalizes the upstream choice. In standalone mode it selects the upstream cluster in-process and the Praxis proxy forwards to the backend.",
+      "details": [
+        [
+          "Deployed By",
+          "ai-gateway-controller"
+        ],
+        [
+          "Part Of",
+          "Praxis deployment"
+        ],
+        [
+          "Selects",
+          "upstream cluster"
+        ],
+        [
+          "Forwards",
+          "Praxis Pingora in-process"
+        ]
+      ],
+      "links": [
+        [
+          "Praxis AI",
+          "https://github.com/praxis-proxy/ai/tree/main/filters/src/inference"
+        ]
+      ]
+    },
+    "sched": {
+      "title": "Endpoint Picker",
+      "description": "Selects the optimal pod for disaggregated serving. Routes to Prefill or Decode variants based on KV cache utilization and model affinity.",
+      "details": [
+        [
+          "Metrics",
+          "KV cache utilization, queue depth, model affinity"
+        ],
+        [
+          "Output",
+          "Selected pod IP (Prefill + Decode)"
+        ],
+        [
+          "Mode",
+          "P/D disaggregation or unified"
+        ]
+      ],
+      "links": [
+        [
+          "llm-d Scheduler",
+          "https://github.com/llm-d/llm-d-inference-scheduler"
+        ]
+      ]
+    },
+    "llm-scheduler": {
+      "title": "llm-d Scheduler / EPP",
+      "description": "An ext_proc filter like IPP. Runs the Endpoint Picker Proxy (EPP) to select the optimal pod for on-cluster inference.",
+      "details": [
+        [
+          "Type",
+          "ext_proc filter"
+        ],
+        [
+          "Function",
+          "Pod selection for InferencePool"
+        ],
+        [
+          "Supports",
+          "P/D disaggregated serving, prefix caching"
+        ]
+      ],
+      "links": [
+        [
+          "llm-d",
+          "https://github.com/llm-d"
+        ],
+        [
+          "Gateway API IE",
+          "https://gateway-api-inference-extension.sigs.k8s.io/"
+        ]
+      ]
+    },
+    "sidecar": {
+      "title": "Sidecar",
+      "description": "Coordinates the P/D disaggregation transaction. Communicates with the prefill worker and orchestrates the KV cache transfer to the decode worker.",
+      "details": [
+        [
+          "Deployed By",
+          "TBD"
+        ],
+        [
+          "Part Of",
+          "Inference Pool"
+        ],
+        [
+          "Role",
+          "Transaction coordinator"
+        ],
+        [
+          "Coordinates",
+          "Prefill worker IP \u2194 Decode worker"
+        ],
+        [
+          "Triggers",
+          "KVXfer metadata exchange"
+        ]
+      ],
+      "links": [
+        [
+          "llm-d",
+          "https://github.com/llm-d"
+        ]
+      ]
+    },
+    "decode": {
+      "title": "Decode Pod A (vLLM)",
+      "description": "Generates output tokens auto-regressively using the KV cache pulled from the prefill pod via NIXL.",
+      "details": [
+        [
+          "Deployed By",
+          "TBD"
+        ],
+        [
+          "Part Of",
+          "Inference Pool"
+        ],
+        [
+          "Engine",
+          "vLLM"
+        ],
+        [
+          "Function",
+          "Auto-regressive token generation"
+        ],
+        [
+          "Input",
+          "KV cache via NIXL pull"
+        ],
+        [
+          "Response",
+          "Streamed back to the gateway"
+        ]
+      ],
+      "links": [
+        [
+          "vLLM",
+          "https://github.com/vllm-project/vllm"
+        ],
+        [
+          "vLLM Docs",
+          "https://docs.vllm.ai/"
+        ]
+      ]
+    },
+    "nixl": {
+      "title": "NIXL \u2014 KV Transfer",
+      "description": "NVIDIA Inference Xfer Library. High-speed KV cache transfer between prefill and decode pods over GPU-direct RDMA or the data center network.",
+      "details": [
+        [
+          "Deployed By",
+          "TBD"
+        ],
+        [
+          "Part Of",
+          "Inference Pool"
+        ],
+        [
+          "Full Name",
+          "NVIDIA Inference Xfer Library"
+        ],
+        [
+          "Transport",
+          "GPU-direct RDMA, DCN"
+        ],
+        [
+          "Direction",
+          "Decode pulls from Prefill"
+        ],
+        [
+          "Metadata",
+          "KVXfer descriptors"
+        ]
+      ],
+      "links": [
+        [
+          "NIXL",
+          "https://github.com/ai-dynamo/nixl"
+        ]
+      ]
+    },
+    "prefill": {
+      "title": "Prefill Pod B (vLLM)",
+      "description": "Processes the input prompt and builds the initial KV cache. Returns KVXfer metadata so the decode pod can pull the cache via NIXL.",
+      "details": [
+        [
+          "Deployed By",
+          "TBD"
+        ],
+        [
+          "Part Of",
+          "Inference Pool"
+        ],
+        [
+          "Engine",
+          "vLLM"
+        ],
+        [
+          "Function",
+          "Prompt processing, KV cache generation"
+        ],
+        [
+          "Output",
+          "KVXfer metadata"
+        ],
+        [
+          "Transfer",
+          "Via NIXL to Decode Pod"
+        ]
+      ],
+      "links": [
+        [
+          "vLLM",
+          "https://github.com/vllm-project/vllm"
+        ],
+        [
+          "vLLM Docs",
+          "https://docs.vllm.ai/"
+        ]
+      ]
+    }
+  },
+  "flows": {
+    "base": {
+      "label": "Base Flow",
+      "hidden": true,
+      "steps": [
+        {
+          "text": "Client sends POST /chat/completions",
+          "mode": "arrow",
+          "from": "user",
+          "to": "ingress",
+          "color": "#58a6ff",
+          "num": 1,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6
+        },
+        {
+          "text": "Platform Ingress forwards to the Praxis filter chain",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "model-to-header",
+          "color": "#58a6ff",
+          "num": 2,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "cluster"
+        },
+        {
+          "text": "Praxis Policy Engine validates the client key and policy",
+          "mode": "lightup",
+          "target": "ppe",
+          "badge": 3
+        },
+        {
+          "text": "Praxis \u2192 MaaS API: validate key",
+          "mode": "arrow",
+          "from": "ppe",
+          "to": "maas-api",
+          "color": "#f0883e",
+          "num": 4,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "reqF"
+        },
+        {
+          "text": "Key valid: identity injected",
+          "mode": "arrow",
+          "from": "maas-api",
+          "to": "ppe",
+          "color": "#3fb950",
+          "num": 5,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 6
+        },
+        {
+          "text": "model_selection chooses the serving model",
+          "mode": "lightup",
+          "target": "model-selection",
+          "badge": 6
+        },
+        {
+          "text": "llmisvc_model_provider_resolver resolves model \u2192 provider",
+          "mode": "lightup",
+          "target": "llmisvc-model-provider-resolver",
+          "badge": 7
+        },
+        {
+          "text": "provider_route finalizes the upstream cluster",
+          "mode": "lightup",
+          "target": "provider-route",
+          "badge": 8
+        },
+        {
+          "text": "api-translation runs only if dialects differ",
+          "mode": "lightup",
+          "target": "translation",
+          "badge": 9
+        },
+        {
+          "text": "guardrails checks the request",
+          "mode": "lightup",
+          "target": "guardrails",
+          "badge": 10
+        },
+        {
+          "text": "API Key Injection swaps in the provider credential",
+          "mode": "lightup",
+          "target": "apikey",
+          "badge": 11
+        },
+        {
+          "text": "headers + load_balancer sets Host, SNI, and TLS pool",
+          "mode": "lightup",
+          "target": "lb",
+          "badge": 12
+        },
+        {
+          "text": "provider_route forwards to the upstream selected for this request",
+          "mode": "lightup",
+          "target": "lb",
+          "badge": 13
+        }
+      ]
+    },
+    "self-hosted": {
+      "label": "Self-hosted LLMInferenceService",
+      "steps": [
+        {
+          "text": "Client sends POST /chat/completions",
+          "mode": "arrow",
+          "from": "user",
+          "to": "ingress",
+          "color": "#58a6ff",
+          "num": 1,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6
+        },
+        {
+          "text": "Platform Ingress forwards to the Praxis filter chain",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "model-to-header",
+          "color": "#58a6ff",
+          "num": 2,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "cluster"
+        },
+        {
+          "text": "Praxis Policy Engine validates the client key and policy",
+          "mode": "lightup",
+          "target": "ppe",
+          "badge": 3
+        },
+        {
+          "text": "Praxis \u2192 MaaS API: validate key",
+          "mode": "arrow",
+          "from": "ppe",
+          "to": "maas-api",
+          "color": "#f0883e",
+          "num": 4,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "reqF"
+        },
+        {
+          "text": "Key valid: identity injected",
+          "mode": "arrow",
+          "from": "maas-api",
+          "to": "ppe",
+          "color": "#3fb950",
+          "num": 5,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 6
+        },
+        {
+          "text": "model_selection chooses the serving model",
+          "mode": "lightup",
+          "target": "model-selection",
+          "badge": 6
+        },
+        {
+          "text": "llmisvc_model_provider_resolver resolves model \u2192 provider",
+          "mode": "lightup",
+          "target": "llmisvc-model-provider-resolver",
+          "badge": 7
+        },
+        {
+          "text": "provider_route finalizes the upstream cluster",
+          "mode": "lightup",
+          "target": "provider-route",
+          "badge": 8
+        },
+        {
+          "text": "api-translation runs only if dialects differ",
+          "mode": "lightup",
+          "target": "translation",
+          "badge": 9
+        },
+        {
+          "text": "guardrails checks the request",
+          "mode": "lightup",
+          "target": "guardrails",
+          "badge": 10
+        },
+        {
+          "text": "API Key Injection swaps in the provider credential",
+          "mode": "lightup",
+          "target": "apikey",
+          "badge": 11
+        },
+        {
+          "text": "headers + load_balancer sets Host, SNI, and TLS pool",
+          "mode": "lightup",
+          "target": "lb",
+          "badge": 12
+        },
+        {
+          "text": "Praxis \u2192 llm-d Scheduler / EPP",
+          "mode": "arrow",
+          "from": "lb",
+          "to": "sched",
+          "color": "#58a6ff",
+          "num": 13,
+          "fromBottom": true,
+          "toLeft": true,
+          "waypoints": [
+            {
+              "x": 430,
+              "y": 650
+            },
+            {
+              "x": 430,
+              "y": 968
+            }
+          ]
+        },
+        {
+          "text": "Endpoint Picker selects the prefill and decode pods",
+          "mode": "lightup",
+          "target": "sched",
+          "badge": 14
+        },
+        {
+          "text": "EPP passes the selected pods to the Sidecar",
+          "mode": "arrow",
+          "from": "sched",
+          "to": "sidecar",
+          "color": "#58a6ff",
+          "num": 15,
+          "fromBottom": true,
+          "toTop": true
+        },
+        {
+          "text": "Sidecar coordinates the P/D transaction",
+          "mode": "lightup",
+          "target": "sidecar",
+          "badge": 16
+        },
+        {
+          "text": "Sidecar \u2192 Prefill Pod B",
+          "mode": "arrow",
+          "from": "sidecar",
+          "to": "prefill",
+          "color": "#58a6ff",
+          "num": 17,
+          "fromRight": true,
+          "toLeft": true
+        },
+        {
+          "text": "Prefill processes the prompt and builds the KV cache",
+          "mode": "lightup",
+          "target": "prefill",
+          "badge": 18
+        },
+        {
+          "text": "Prefill \u2192 NIXL (KVXfer metadata)",
+          "mode": "arrow",
+          "from": "prefill",
+          "to": "nixl",
+          "color": "#58a6ff",
+          "num": 19,
+          "fromLeft": true,
+          "toRight": true
+        },
+        {
+          "text": "NIXL \u2192 Decode Pod A (pull KV cache)",
+          "mode": "arrow",
+          "from": "nixl",
+          "to": "decode",
+          "color": "#58a6ff",
+          "num": 20,
+          "fromLeft": true,
+          "toRight": true
+        },
+        {
+          "text": "Decode generates the output tokens",
+          "mode": "lightup",
+          "target": "decode",
+          "badge": 21
+        },
+        {
+          "text": "Decode Pod A streams the response",
+          "mode": "arrow",
+          "from": "decode",
+          "to": "token-count",
+          "color": "#3fb950",
+          "num": 22,
+          "fromLeft": true,
+          "toLeft": true,
+          "waypoints": [
+            {
+              "x": 430,
+              "y": 1152
+            },
+            {
+              "x": 430,
+              "y": 738
+            }
+          ]
+        },
+        {
+          "text": "token_count parses usage, including streaming",
+          "mode": "lightup",
+          "target": "token-count",
+          "badge": null,
+          "num": 23
+        },
+        {
+          "text": "guardrails checks the response",
+          "mode": "lightup",
+          "target": "guardrails-resp",
+          "badge": null,
+          "num": 24
+        },
+        {
+          "text": "Response returns through Platform Ingress",
+          "mode": "arrow",
+          "from": "guardrails-resp",
+          "to": "ingress",
+          "color": "#3fb950",
+          "num": 25,
+          "fromLeft": true,
+          "yOff": 22,
+          "waypoints": [
+            {
+              "x": 440,
+              "y": 620
+            },
+            {
+              "x": 325,
+              "y": 600
+            }
+          ],
+          "toBottom": true
+        },
+        {
+          "text": "Response to client",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "user",
+          "color": "#3fb950",
+          "num": 26,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 10
+        }
+      ]
+    },
+    "anthropic": {
+      "label": "External Provider (Anthropic)",
+      "steps": [
+        {
+          "text": "Client sends POST /chat/completions",
+          "mode": "arrow",
+          "from": "user",
+          "to": "ingress",
+          "color": "#58a6ff",
+          "num": 1,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6
+        },
+        {
+          "text": "Platform Ingress forwards to the Praxis filter chain",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "model-to-header",
+          "color": "#58a6ff",
+          "num": 2,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "cluster"
+        },
+        {
+          "text": "Praxis Policy Engine validates the client key and policy",
+          "mode": "lightup",
+          "target": "ppe",
+          "badge": 3
+        },
+        {
+          "text": "Praxis \u2192 MaaS API: validate key",
+          "mode": "arrow",
+          "from": "ppe",
+          "to": "maas-api",
+          "color": "#f0883e",
+          "num": 4,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "reqF"
+        },
+        {
+          "text": "Key valid: identity injected",
+          "mode": "arrow",
+          "from": "maas-api",
+          "to": "ppe",
+          "color": "#3fb950",
+          "num": 5,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 6
+        },
+        {
+          "text": "model_selection chooses the serving model",
+          "mode": "lightup",
+          "target": "model-selection",
+          "badge": 6
+        },
+        {
+          "text": "llmisvc_model_provider_resolver resolves model \u2192 provider",
+          "mode": "lightup",
+          "target": "llmisvc-model-provider-resolver",
+          "badge": 7
+        },
+        {
+          "text": "provider_route finalizes the upstream cluster",
+          "mode": "lightup",
+          "target": "provider-route",
+          "badge": 8
+        },
+        {
+          "text": "api-translation runs only if dialects differ",
+          "mode": "lightup",
+          "target": "translation",
+          "badge": 9
+        },
+        {
+          "text": "guardrails checks the request",
+          "mode": "lightup",
+          "target": "guardrails",
+          "badge": 10
+        },
+        {
+          "text": "API Key Injection swaps in the provider credential",
+          "mode": "lightup",
+          "target": "apikey",
+          "badge": 11
+        },
+        {
+          "text": "headers + load_balancer sets Host, SNI, and TLS pool",
+          "mode": "lightup",
+          "target": "lb",
+          "badge": 12
+        },
+        {
+          "text": "Praxis \u2192 Anthropic (TLS 443)",
+          "mode": "arrow",
+          "from": "lb",
+          "to": "anthropic",
+          "color": "#58a6ff",
+          "num": 13,
+          "fromRight": true,
+          "toLeft": true,
+          "waypoints": [
+            {
+              "x": 1225,
+              "y": 604
+            },
+            {
+              "x": 1225,
+              "y": 220
+            }
+          ]
+        },
+        {
+          "text": "Anthropic responds 200",
+          "mode": "arrow",
+          "from": "anthropic",
+          "to": "token-count",
+          "color": "#3fb950",
+          "num": 14,
+          "fromLeft": true,
+          "toRight": true,
+          "waypoints": [
+            {
+              "x": 1255,
+              "y": 220
+            },
+            {
+              "x": 1255,
+              "y": 738
+            }
+          ]
+        },
+        {
+          "text": "token_count parses usage, including streaming",
+          "mode": "lightup",
+          "target": "token-count",
+          "badge": null,
+          "num": 15
+        },
+        {
+          "text": "guardrails checks the response",
+          "mode": "lightup",
+          "target": "guardrails-resp",
+          "badge": null,
+          "num": 16
+        },
+        {
+          "text": "Response returns through Platform Ingress",
+          "mode": "arrow",
+          "from": "guardrails-resp",
+          "to": "ingress",
+          "color": "#3fb950",
+          "num": 17,
+          "fromLeft": true,
+          "yOff": 22,
+          "waypoints": [
+            {
+              "x": 440,
+              "y": 620
+            },
+            {
+              "x": 325,
+              "y": 600
+            }
+          ],
+          "toBottom": true
+        },
+        {
+          "text": "Response to client",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "user",
+          "color": "#3fb950",
+          "num": 18,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 10
+        }
+      ]
+    },
+    "openai": {
+      "label": "External Provider (OpenAI)",
+      "steps": [
+        {
+          "text": "Client sends POST /chat/completions",
+          "mode": "arrow",
+          "from": "user",
+          "to": "ingress",
+          "color": "#58a6ff",
+          "num": 1,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6
+        },
+        {
+          "text": "Platform Ingress forwards to the Praxis filter chain",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "model-to-header",
+          "color": "#58a6ff",
+          "num": 2,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "cluster"
+        },
+        {
+          "text": "Praxis Policy Engine validates the client key and policy",
+          "mode": "lightup",
+          "target": "ppe",
+          "badge": 3
+        },
+        {
+          "text": "Praxis \u2192 MaaS API: validate key",
+          "mode": "arrow",
+          "from": "ppe",
+          "to": "maas-api",
+          "color": "#f0883e",
+          "num": 4,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "reqF"
+        },
+        {
+          "text": "Key valid: identity injected",
+          "mode": "arrow",
+          "from": "maas-api",
+          "to": "ppe",
+          "color": "#3fb950",
+          "num": 5,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 6
+        },
+        {
+          "text": "model_selection chooses the serving model",
+          "mode": "lightup",
+          "target": "model-selection",
+          "badge": 6
+        },
+        {
+          "text": "llmisvc_model_provider_resolver resolves model \u2192 provider",
+          "mode": "lightup",
+          "target": "llmisvc-model-provider-resolver",
+          "badge": 7
+        },
+        {
+          "text": "provider_route finalizes the upstream cluster",
+          "mode": "lightup",
+          "target": "provider-route",
+          "badge": 8
+        },
+        {
+          "text": "api-translation runs only if dialects differ",
+          "mode": "lightup",
+          "target": "translation",
+          "badge": 9
+        },
+        {
+          "text": "guardrails checks the request",
+          "mode": "lightup",
+          "target": "guardrails",
+          "badge": 10
+        },
+        {
+          "text": "API Key Injection swaps in the provider credential",
+          "mode": "lightup",
+          "target": "apikey",
+          "badge": 11
+        },
+        {
+          "text": "headers + load_balancer sets Host, SNI, and TLS pool",
+          "mode": "lightup",
+          "target": "lb",
+          "badge": 12
+        },
+        {
+          "text": "Praxis \u2192 OpenAI (TLS 443)",
+          "mode": "arrow",
+          "from": "lb",
+          "to": "openai",
+          "color": "#58a6ff",
+          "num": 13,
+          "fromRight": true,
+          "toLeft": true,
+          "waypoints": [
+            {
+              "x": 1225,
+              "y": 604
+            },
+            {
+              "x": 1225,
+              "y": 290
+            }
+          ]
+        },
+        {
+          "text": "OpenAI responds 200",
+          "mode": "arrow",
+          "from": "openai",
+          "to": "token-count",
+          "color": "#3fb950",
+          "num": 14,
+          "fromLeft": true,
+          "toRight": true,
+          "waypoints": [
+            {
+              "x": 1255,
+              "y": 290
+            },
+            {
+              "x": 1255,
+              "y": 738
+            }
+          ]
+        },
+        {
+          "text": "token_count parses usage, including streaming",
+          "mode": "lightup",
+          "target": "token-count",
+          "badge": null,
+          "num": 15
+        },
+        {
+          "text": "guardrails checks the response",
+          "mode": "lightup",
+          "target": "guardrails-resp",
+          "badge": null,
+          "num": 16
+        },
+        {
+          "text": "Response returns through Platform Ingress",
+          "mode": "arrow",
+          "from": "guardrails-resp",
+          "to": "ingress",
+          "color": "#3fb950",
+          "num": 17,
+          "fromLeft": true,
+          "yOff": 22,
+          "waypoints": [
+            {
+              "x": 440,
+              "y": 620
+            },
+            {
+              "x": 325,
+              "y": 600
+            }
+          ],
+          "toBottom": true
+        },
+        {
+          "text": "Response to client",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "user",
+          "color": "#3fb950",
+          "num": 18,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 10
+        }
+      ]
+    },
+    "auth-failure": {
+      "label": "Auth Failure (401)",
+      "steps": [
+        {
+          "text": "Client sends POST /chat/completions",
+          "mode": "arrow",
+          "from": "user",
+          "to": "ingress",
+          "color": "#58a6ff",
+          "num": 1,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6
+        },
+        {
+          "text": "Platform Ingress reaches the pre-filter",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "model-to-header",
+          "color": "#58a6ff",
+          "num": 2,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "cluster"
+        },
+        {
+          "text": "Praxis Policy Engine extracts the client key",
+          "mode": "lightup",
+          "target": "ppe",
+          "badge": 3
+        },
+        {
+          "text": "Praxis \u2192 MaaS API: validate key",
+          "mode": "arrow",
+          "from": "ppe",
+          "to": "maas-api",
+          "color": "#f0883e",
+          "num": 4,
+          "fromRight": true,
+          "toLeft": true,
+          "yOff": -6,
+          "glow": "reqF"
+        },
+        {
+          "text": "MaaS API: key INVALID",
+          "mode": "arrow",
+          "from": "maas-api",
+          "to": "ppe",
+          "color": "#f85149",
+          "num": 5,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 6
+        },
+        {
+          "text": "Praxis Policy Engine rejects: chain stops",
+          "mode": "arrow",
+          "from": "ppe",
+          "to": "ingress",
+          "color": "#f85149",
+          "num": 6,
+          "fromLeft": true,
+          "toBottom": true,
+          "waypoints": [
+            {
+              "x": 440,
+              "y": 500
+            }
+          ]
+        },
+        {
+          "text": "401 Unauthorized to client",
+          "mode": "arrow",
+          "from": "ingress",
+          "to": "user",
+          "color": "#f85149",
+          "num": 7,
+          "fromLeft": true,
+          "toRight": true,
+          "yOff": 10
+        }
+      ]
+    }
+  },
+  "legend": [
+    {
+      "label": "Request path",
+      "color": "#58a6ff"
+    },
+    {
+      "label": "Response path",
+      "color": "#3fb950"
+    },
+    {
+      "label": "Auth / metering",
+      "color": "#f0883e"
+    },
+    {
+      "label": "Error",
+      "color": "#f85149"
+    }
+  ],
+  "views": {
+    "compare": {
+      "flows": {
+        "base": {
+          "columns": [
+            {
+              "heading": "PRAXIS V3 INFERENCE",
+              "tone": "neutral",
+              "items": [
+                {
+                  "node": "user"
+                },
+                {
+                  "node": "ingress"
+                },
+                {
+                  "group": "reqF"
+                },
+                {
+                  "group": "respF"
+                },
+                {
+                  "node": "maas-api"
+                },
+                {
+                  "group": "external-models"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "reqF",
+                  "label": "Request Filters",
+                  "tone": "neutral",
+                  "nodes": [
+                    "model-to-header",
+                    "ppe",
+                    "model-selection",
+                    "llmisvc-model-provider-resolver",
+                    "provider-route",
+                    "translation",
+                    "guardrails",
+                    "apikey",
+                    "lb"
+                  ]
+                },
+                {
+                  "id": "respF",
+                  "label": "Response Filters",
+                  "tone": "proposed",
+                  "nodes": [
+                    "token-count",
+                    "guardrails-resp"
+                  ]
+                },
+                {
+                  "id": "external-models",
+                  "label": "External Models",
+                  "tone": "neutral",
+                  "nodes": [
+                    "anthropic",
+                    "openai"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "user",
+              "to": "ingress",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "ingress",
+              "to": "model-to-header",
+              "style": "request",
+              "label": "filter chain"
+            },
+            {
+              "from": "ppe",
+              "to": "maas-api",
+              "style": "request",
+              "label": "validate"
+            }
+          ],
+          "legend": [
+            {
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "style": "group",
+              "label": "filter or model region"
+            }
+          ],
+          "footnote": "label on the right of a tile: who writes it, or its state"
+        },
+        "anthropic": {
+          "columns": [
+            {
+              "heading": "PRAXIS V3 INFERENCE",
+              "tone": "neutral",
+              "items": [
+                {
+                  "node": "user"
+                },
+                {
+                  "node": "ingress"
+                },
+                {
+                  "group": "reqF"
+                },
+                {
+                  "group": "respF"
+                },
+                {
+                  "node": "maas-api"
+                },
+                {
+                  "group": "external-models"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "reqF",
+                  "label": "Request Filters",
+                  "tone": "neutral",
+                  "nodes": [
+                    "model-to-header",
+                    "ppe",
+                    "model-selection",
+                    "llmisvc-model-provider-resolver",
+                    "provider-route",
+                    "translation",
+                    "guardrails",
+                    "apikey",
+                    "lb"
+                  ]
+                },
+                {
+                  "id": "respF",
+                  "label": "Response Filters",
+                  "tone": "proposed",
+                  "nodes": [
+                    "token-count",
+                    "guardrails-resp"
+                  ]
+                },
+                {
+                  "id": "external-models",
+                  "label": "External Models",
+                  "tone": "neutral",
+                  "nodes": [
+                    "anthropic",
+                    "openai"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "user",
+              "to": "ingress",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "ingress",
+              "to": "model-to-header",
+              "style": "request",
+              "label": "filter chain"
+            },
+            {
+              "from": "ppe",
+              "to": "maas-api",
+              "style": "request",
+              "label": "validate"
+            },
+            {
+              "from": "lb",
+              "to": "anthropic",
+              "style": "request",
+              "label": "TLS"
+            }
+          ],
+          "legend": [
+            {
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "style": "group",
+              "label": "filter or model region"
+            }
+          ],
+          "footnote": "label on the right of a tile: who writes it, or its state"
+        },
+        "openai": {
+          "columns": [
+            {
+              "heading": "PRAXIS V3 INFERENCE",
+              "tone": "neutral",
+              "items": [
+                {
+                  "node": "user"
+                },
+                {
+                  "node": "ingress"
+                },
+                {
+                  "group": "reqF"
+                },
+                {
+                  "group": "respF"
+                },
+                {
+                  "node": "maas-api"
+                },
+                {
+                  "group": "external-models"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "reqF",
+                  "label": "Request Filters",
+                  "tone": "neutral",
+                  "nodes": [
+                    "model-to-header",
+                    "ppe",
+                    "model-selection",
+                    "llmisvc-model-provider-resolver",
+                    "provider-route",
+                    "translation",
+                    "guardrails",
+                    "apikey",
+                    "lb"
+                  ]
+                },
+                {
+                  "id": "respF",
+                  "label": "Response Filters",
+                  "tone": "proposed",
+                  "nodes": [
+                    "token-count",
+                    "guardrails-resp"
+                  ]
+                },
+                {
+                  "id": "external-models",
+                  "label": "External Models",
+                  "tone": "neutral",
+                  "nodes": [
+                    "anthropic",
+                    "openai"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "user",
+              "to": "ingress",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "ingress",
+              "to": "model-to-header",
+              "style": "request",
+              "label": "filter chain"
+            },
+            {
+              "from": "ppe",
+              "to": "maas-api",
+              "style": "request",
+              "label": "validate"
+            },
+            {
+              "from": "lb",
+              "to": "openai",
+              "style": "request",
+              "label": "TLS"
+            }
+          ],
+          "legend": [
+            {
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "style": "group",
+              "label": "filter or model region"
+            }
+          ],
+          "footnote": "label on the right of a tile: who writes it, or its state"
+        },
+        "self-hosted": {
+          "columns": [
+            {
+              "heading": "PRAXIS V3 \u2014 SELF-HOSTED P/D",
+              "tone": "neutral",
+              "items": [
+                {
+                  "node": "user"
+                },
+                {
+                  "node": "ingress"
+                },
+                {
+                  "group": "reqF"
+                },
+                {
+                  "group": "respF"
+                },
+                {
+                  "node": "maas-api"
+                },
+                {
+                  "group": "llm-scheduler"
+                },
+                {
+                  "group": "infPool"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "reqF",
+                  "label": "Request Filters",
+                  "tone": "neutral",
+                  "nodes": [
+                    "model-to-header",
+                    "ppe",
+                    "model-selection",
+                    "llmisvc-model-provider-resolver",
+                    "provider-route",
+                    "translation",
+                    "guardrails",
+                    "apikey",
+                    "lb"
+                  ]
+                },
+                {
+                  "id": "respF",
+                  "label": "Response Filters",
+                  "tone": "proposed",
+                  "nodes": [
+                    "token-count",
+                    "guardrails-resp"
+                  ]
+                },
+                {
+                  "id": "llm-scheduler",
+                  "label": "llm-d Scheduler / EPP",
+                  "tone": "proposed",
+                  "nodes": [
+                    "sched"
+                  ]
+                },
+                {
+                  "id": "infPool",
+                  "label": "Inference Pool",
+                  "tone": "proposed",
+                  "nodes": [
+                    "sidecar",
+                    "decode",
+                    "nixl",
+                    "prefill"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "user",
+              "to": "ingress",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "ingress",
+              "to": "model-to-header",
+              "style": "request",
+              "label": "filter chain"
+            },
+            {
+              "from": "ppe",
+              "to": "maas-api",
+              "style": "request",
+              "label": "validate"
+            },
+            {
+              "from": "lb",
+              "to": "sched",
+              "style": "request",
+              "label": "EPP"
+            },
+            {
+              "from": "sched",
+              "to": "decode",
+              "style": "request",
+              "label": "forwards"
+            },
+            {
+              "from": "decode",
+              "to": "token-count",
+              "style": "response",
+              "label": "response"
+            }
+          ],
+          "legend": [
+            {
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "style": "group",
+              "label": "filter or model region"
+            }
+          ],
+          "footnote": "EPP selects the pod; Sidecar, NIXL, and the two vLLM pods handle P/D."
+        },
+        "auth-failure": {
+          "columns": [
+            {
+              "heading": "PRAXIS V3 \u2014 AUTH FAILURE",
+              "tone": "critical",
+              "items": [
+                {
+                  "node": "user"
+                },
+                {
+                  "node": "ingress"
+                },
+                {
+                  "group": "reqF"
+                },
+                {
+                  "node": "maas-api"
+                }
+              ],
+              "groups": [
+                {
+                  "id": "reqF",
+                  "label": "Request Filters",
+                  "tone": "neutral",
+                  "nodes": [
+                    "model-to-header",
+                    "ppe"
+                  ]
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "from": "user",
+              "to": "ingress",
+              "style": "request",
+              "label": "request"
+            },
+            {
+              "from": "ingress",
+              "to": "model-to-header",
+              "style": "request"
+            },
+            {
+              "from": "ppe",
+              "to": "maas-api",
+              "style": "request",
+              "label": "validate"
+            },
+            {
+              "from": "maas-api",
+              "to": "ppe",
+              "style": "critical",
+              "label": "invalid"
+            }
+          ],
+          "legend": [
+            {
+              "style": "critical-outline",
+              "label": "denied"
+            },
+            {
+              "style": "request",
+              "label": "request"
+            }
+          ],
+          "footnote": "401 returned to the client."
+        }
+      }
+    }
+  }
+}
